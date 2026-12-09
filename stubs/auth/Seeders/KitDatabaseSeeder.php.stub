@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Seeders;
+
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+
+class KitDatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        User::query()->firstOrCreate(
+            ['email' => '{{ADMIN_EMAIL}}'],
+            [
+                'name' => '{{ADMIN_NAME}}',
+                'password' => Hash::make('{{ADMIN_PASSWORD}}'),
+                'status' => 'active',
+                'email_verified_at' => now(),
+            ],
+        );
+    }
+}

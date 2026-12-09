@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class EnsureScopeAccess
+{
+    public function handle(Request $request, Closure $next, string $routeParam = 'scope'): Response
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403, __('Unauthorized action.'));
+        }
+
+        $scope = $request->route($routeParam);
+
+        if (! $scope instanceof Model) {
+            abort(403, __('Invalid or missing resource scope.'));
+        }
+
+        if (! $user->hasScopeAccess($scope)) {
+            abort(403, __('You do not have access to this workspace or entity.'));
+        }
+
+        $request->attributes->set('active_scope', $scope);
+
+        return $next($request);
+    }
+}

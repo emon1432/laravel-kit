@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Traits;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Reusable tenant/entity data isolation trait for Tier 4 scoped models (e.g., Product, Order, Ticket).
+ *
+ * Models using this trait can define `protected string $scopeForeignKey = 'store_id';`
+ * or use polymorphic columns (`scope_type`, `scope_id`).
+ */
+trait BelongsToScope
+{
+    public function scopeForScope(Builder $query, Model $scope): Builder
+    {
+        if (property_exists($this, 'scopeForeignKey') && is_string($this->scopeForeignKey)) {
+            return $query->where($this->getTable().'.'.$this->scopeForeignKey, $scope->getKey());
+        }
+
+        return $query
+            ->where($this->getTable().'.scope_type', $scope->getMorphClass())
+            ->where($this->getTable().'.scope_id', $scope->getKey());
+    }
+
+    public function isOwnedByScope(Model $scope): bool
+    {
+        if (property_exists($this, 'scopeForeignKey') && is_string($this->scopeForeignKey)) {
+            return (int) $this->getAttribute($this->scopeForeignKey) === (int) $scope->getKey();
+        }
+
+        return $this->getAttribute('scope_type') === $scope->getMorphClass()
+            && (int) $this->getAttribute('scope_id') === (int) $scope->getKey();
+    }
+}

@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Seeders;
+
+use App\Models\Role;
+use App\Models\RoleGroup;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+class KitDatabaseSeeder extends Seeder
+{
+    public function run(): void
+    {
+        DB::transaction(static function (): void {
+            $groups = [
+{{ROLE_GROUPS_SEED}}
+            ];
+
+            $groupMap = [];
+            foreach ($groups as $groupData) {
+                $groupMap[$groupData['slug']] = RoleGroup::query()->firstOrCreate(
+                    ['slug' => $groupData['slug']],
+                    $groupData,
+                );
+            }
+
+            $adminGroup = $groupMap['admin'] ?? RoleGroup::query()->where('slug', 'admin')->firstOrFail();
+
+            $superAdminRole = Role::query()->firstOrCreate(
+                [
+                    'role_group_id' => $adminGroup->id,
+                    'slug' => Role::SUPER_ADMIN_SLUG,
+                    'scope_type' => null,
+                    'scope_id' => null,
+                ],
+                [
+                    'name' => 'Super Admin',
+                    'permissions' => ['*'],
+                    'is_system' => true,
+                    'status' => 'active',
+                ],
+            );
+
+            if (isset($groupMap['customer'])) {
+                Role::query()->firstOrCreate(
+                    [
+                        'role_group_id' => $groupMap['customer']->id,
+                        'slug' => 'customer',
+                        'scope_type' => null,
+                        'scope_id' => null,
+                    ],
+                    [
+                        'name' => 'Customer',
+                        'permissions' => [],
+                        'is_system' => true,
+                        'status' => 'active',
+                    ],
+                );
+            }
+
+            $admin = User::query()->firstOrCreate(
+                ['email' => '{{ADMIN_EMAIL}}'],
+                [
+                    'name' => '{{ADMIN_NAME}}',
+                    'password' => Hash::make('{{ADMIN_PASSWORD}}'),
+                    'status' => 'active',
+                    'email_verified_at' => now(),
+                ],
+            );
+
+            $admin->assignRole($superAdminRole);
+        });
+    }
+}

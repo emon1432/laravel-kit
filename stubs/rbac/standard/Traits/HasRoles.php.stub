@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Traits;
+
+use App\Models\Role;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\Cache;
+
+trait HasRoles
+{
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'role_user')->withTimestamps();
+    }
+
+    /**
+     * @param  string|list<string>  $slugs
+     */
+    public function hasRole(string|array $slugs): bool
+    {
+        $targets = is_array($slugs) ? $slugs : [$slugs];
+
+        return $this->roles
+            ->where('status', 'active')
+            ->whereIn('slug', $targets)
+            ->isNotEmpty();
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole(Role::SUPER_ADMIN_SLUG);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function cachedPermissions(): array
+    {
+        $cacheKey = "kit.user.{$this->getKey()}.permissions";
+
+        /** @var list<string> */
+        return Cache::remember($cacheKey, now()->addHours(6), function (): array {
+            $roles = $this->roles()->where('status', 'active')->get(['id', 'slug', 'permissions']);
+
+            $permissions = [];
+            foreach ($roles as $role) {
+                if ($role->isSuperAdmin()) {
+                    return ['*'];
+                }
+
+                foreach ((array) ($role->permissions ?? []) as $permission) {
+                    $permissions[] = (string) $permission;
+                }
+            }
+
+            return array_values(array_unique($permissions));
+        });
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        $permissions = $this->cachedPermissions();
+
+        return in_array('*', $permissions, true) || in_array($permission, $permissions, true);
+    }
+
+    public function assignRole(Role|string $role): void
+    {
+        $roleModel = is_string($role)
+            ? Role::query()->where('slug', $role)->firstOrFail()
+            : $role;
+
+        $this->roles()->syncWithoutDetaching([$roleModel->getKey()]);
+        $this->flushPermissionCache();
+    }
+
+    /**
+     * @param  list<int>  $roleIds
+     */
+    public function syncRoles(array $roleIds): void
+    {
+        $this->roles()->sync($roleIds);
+        $this->flushPermissionCache();
+    }
+
+    public function flushPermissionCache(): void
+    {
+        Cache::forget("kit.user.{$this->getKey()}.permissions");
+    }
+}

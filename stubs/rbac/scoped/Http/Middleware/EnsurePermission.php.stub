@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class EnsurePermission
+{
+    public function handle(Request $request, Closure $next, string ...$permissions): Response
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403, __('Unauthorized action.'));
+        }
+
+        $activeScope = $request->attributes->get('active_scope');
+        $scope = $activeScope instanceof Model ? $activeScope : null;
+
+        foreach ($permissions as $permission) {
+            if ($user->hasPermission($permission, $scope)) {
+                return $next($request);
+            }
+        }
+
+        abort(403, __('You do not have permission to perform this action.'));
+    }
+}

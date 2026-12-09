@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Traits;
+
+use App\Models\Role;
+use App\Models\RoleUser;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
+
+trait HasScopedRoles
+{
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'role_user')
+            ->using(RoleUser::class)
+            ->withPivot(['scope_type', 'scope_id'])
+            ->withTimestamps();
+    }
+
+    public function roleAssignments(): HasMany
+    {
+        return $this->hasMany(RoleUser::class, 'user_id');
+    }
+
+    /**
+     * @return list<array{
+     *     role_id: int,
+     *     role_slug: string,
+     *     group_slug: string,
+     *     portal_prefix: ?string,
+     *     permissions: list<string>,
+     *     scope_type: ?string,
+     *     scope_id: ?int
+     * }>
+     */
+    public function cachedScopedRoles(): array
+    {
+        $cacheKey = "kit.user.{$this->getKey()}.scoped_roles";
+
+        /** @var list<array{role_id: int, role_slug: string, group_slug: string, portal_prefix: ?string, permissions: list<string>, scope_type: ?string, scope_id: ?int}> */
+        return Cache::remember($cacheKey, now()->addHours(6), function (): array {
+            return $this->roleAssignments()
+                ->with(['role.group'])
+                ->get()
+                ->filter(static fn (RoleUser $assignment): bool => $assignment->role !== null
+                    && $assignment->role->status === 'active'
+                    && $assignment->role->group !== null
+                    && $assignment->role->group->status === 'active')
+                ->map(static fn (RoleUser $assignment): array => [
+                    'role_id' => (int) $assignment->role_id,
+                    'role_slug' => (string) $assignment->role->slug,
+                    'group_slug' => (string) $assignment->role->group->slug,
+                    'portal_prefix' => $assignment->role->group->portal_prefix,
+                    'permissions' => array_values(array_map('strval', (array) ($assignment->role->permissions ?? []))),
+                    'scope_type' => $assignment->scope_type,
+                    'scope_id' => $assignment->scope_id !== null ? (int) $assignment->scope_id : null,
+                ])
+                ->values()
+                ->all();
+        });
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        foreach ($this->cachedScopedRoles() as $entry) {
+            if ($entry['role_slug'] === Role::SUPER_ADMIN_SLUG && $entry['scope_id'] === null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasRoleGroup(string $groupSlug, ?Model $scope = null): bool
+    {
+        foreach ($this->cachedScopedRoles() as $entry) {
+            if ($entry['group_slug'] !== $groupSlug) {
+                continue;
+            }
+
+            if ($scope === null) {
+                return true;
+            }
+
+            if ($entry['scope_type'] === $scope->getMorphClass() && $entry['scope_id'] === (int) $scope->getKey()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  string|list<string>  $slugs
+     */
+    public function hasRole(string|array $slugs, ?Model $scope = null): bool
+    {
+        $targets = is_array($slugs) ? $slugs : [$slugs];
+
+        foreach ($this->cachedScopedRoles() as $entry) {
+            if (! in_array($entry['role_slug'], $targets, true)) {
+                continue;
+            }
+
+            if ($scope === null) {
+                return true;
+            }
+
+            if ($entry['scope_type'] === $scope->getMorphClass() && $entry['scope_id'] === (int) $scope->getKey()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasPermission(string $permission, ?Model $scope = null): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        foreach ($this->cachedScopedRoles() as $entry) {
+            if ($scope !== null) {
+                $matchesScope = $entry['scope_type'] === $scope->getMorphClass()
+                    && $entry['scope_id'] === (int) $scope->getKey();
+
+                if (! $matchesScope) {
+                    continue;
+                }
+            }
+
+            if (in_array('*', $entry['permissions'], true) || in_array($permission, $entry['permissions'], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function hasScopeAccess(Model $scope): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        foreach ($this->cachedScopedRoles() as $entry) {
+            if ($entry['scope_type'] === $scope->getMorphClass() && $entry['scope_id'] === (int) $scope->getKey()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function assignRole(Role|string $role, ?Model $scope = null, ?string $groupSlug = null): void
+    {
+        if (is_string($role)) {
+            $query = Role::query()->where('slug', $role);
+            if ($groupSlug !== null) {
+                $query->whereHas('group', static fn ($q) => $q->where('slug', $groupSlug));
+            }
+            $roleModel = $query->firstOrFail();
+        } else {
+            $roleModel = $role;
+        }
+
+        RoleUser::query()->firstOrCreate([
+            'user_id' => $this->getKey(),
+            'role_id' => $roleModel->getKey(),
+            'scope_type' => $scope?->getMorphClass(),
+            'scope_id' => $scope?->getKey(),
+        ]);
+
+        $this->flushPermissionCache();
+    }
+
+    /**
+     * @param  list<int>  $roleIds
+     */
+    public function syncGlobalRoles(array $roleIds): void
+    {
+        RoleUser::query()
+            ->where('user_id', $this->getKey())
+            ->whereNull('scope_type')
+            ->whereNull('scope_id')
+            ->whereNotIn('role_id', $roleIds)
+            ->delete();
+
+        foreach ($roleIds as $roleId) {
+            RoleUser::query()->firstOrCreate([
+                'user_id' => $this->getKey(),
+                'role_id' => $roleId,
+                'scope_type' => null,
+                'scope_id' => null,
+            ]);
+        }
+
+        $this->flushPermissionCache();
+    }
+
+    public function primaryPortalPrefix(): ?string
+    {
+        foreach ($this->cachedScopedRoles() as $entry) {
+            if (! empty($entry['portal_prefix'])) {
+                return $entry['portal_prefix'];
+            }
+        }
+
+        return null;
+    }
+
+    public function flushPermissionCache(): void
+    {
+        Cache::forget("kit.user.{$this->getKey()}.scoped_roles");
+    }
+}

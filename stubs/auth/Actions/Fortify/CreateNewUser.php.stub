@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Fortify;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Laravel\Fortify\Contracts\CreatesNewUsers;
+
+class CreateNewUser implements CreatesNewUsers
+{
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function create(array $input): User
+    {
+        Validator::make($input, [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
+            'password' => ['required', 'string', Password::default(), 'confirmed'],
+        ])->validate();
+
+        return DB::transaction(static function () use ($input): User {
+            $user = User::create([
+                'name' => (string) $input['name'],
+                'email' => strtolower((string) $input['email']),
+                'password' => Hash::make((string) $input['password']),
+                'status' => 'active',
+                {{NEW_USER_EXTRA_ATTRIBUTES}}
+            ]);
+
+            {{NEW_USER_POST_CREATE}}
+
+            return $user;
+        });
+    }
+}

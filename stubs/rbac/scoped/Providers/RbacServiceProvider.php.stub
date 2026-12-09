@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+
+class RbacServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        Gate::before(static function (User $user, string $ability, array $arguments = []): ?bool {
+            if ($user->isSuperAdmin()) {
+                return true;
+            }
+
+            $scope = isset($arguments[0]) && $arguments[0] instanceof Model
+                ? $arguments[0]
+                : null;
+
+            return $user->hasPermission($ability, $scope) ? true : null;
+        });
+    }
+}

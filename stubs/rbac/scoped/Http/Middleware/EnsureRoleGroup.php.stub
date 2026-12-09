@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class EnsureRoleGroup
+{
+    public function handle(Request $request, Closure $next, string ...$groups): Response
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403, __('Unauthorized action.'));
+        }
+
+        if ($user->isSuperAdmin()) {
+            return $next($request);
+        }
+
+        foreach ($groups as $group) {
+            if ($user->hasRoleGroup($group)) {
+                return $next($request);
+            }
+        }
+
+        abort(403, __('You do not have access to this portal.'));
+    }
+}

@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('roles', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('role_group_id')->constrained('role_groups')->cascadeOnDelete();
+            $table->string('name', 100);
+            $table->string('slug', 100)->index();
+            $table->json('permissions')->nullable();
+            $table->string('scope_type', 150)->nullable();
+            $table->unsignedBigInteger('scope_id')->nullable();
+            $table->boolean('is_system')->default(false);
+            $table->string('status', 20)->default('active')->index();
+            $table->timestamps();
+            $table->softDeletes();
+
+            $table->index(['scope_type', 'scope_id'], 'roles_scope_index');
+            $table->unique(['role_group_id', 'slug', 'scope_type', 'scope_id'], 'roles_group_slug_scope_unique');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('roles');
+    }
+};

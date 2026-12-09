@@ -1,0 +1,81 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Cache;
+
+class Role extends Model
+{
+    use SoftDeletes;
+
+    public const SUPER_ADMIN_SLUG = 'super-admin';
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'role_group_id',
+        'name',
+        'slug',
+        'permissions',
+        'scope_type',
+        'scope_id',
+        'is_system',
+        'status',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'permissions' => 'array',
+            'is_system' => 'boolean',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        $flushUsers = static function (self $role): void {
+            $role->users()->select('users.id')->chunkById(200, static function ($users): void {
+                foreach ($users as $user) {
+                    Cache::forget("kit.user.{$user->id}.scoped_roles");
+                }
+            });
+        };
+
+        static::saved($flushUsers);
+        static::deleted($flushUsers);
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(RoleGroup::class, 'role_group_id');
+    }
+
+    public function scope(): MorphTo
+    {
+        return $this->morphTo('scope');
+    }
+
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'role_user')
+            ->using(RoleUser::class)
+            ->withPivot(['scope_type', 'scope_id'])
+            ->withTimestamps();
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->slug === self::SUPER_ADMIN_SLUG && $this->scope_id === null;
+    }
+}

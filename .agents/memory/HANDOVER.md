@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** Phase 2 Complete — Ready for Phase 3 (Auth & 4-Tier RBAC Engine)
+- **Active Phase:** Phase 3 Complete — Ready for Phase 4 (Core CRUD Modules: Profile, Users, Roles)
 - **Last Updated:** 2026-12-09
 
 ## Phase Checklist
@@ -20,8 +20,12 @@
   - Authored mastered Blade stubs (`layouts/app`, `includes/head`, `sidebar`, `navbar`, `footer`, `scripts`, `auth/layout`, `login`, `forgot-password`, `reset-password`, `pages/dashboard`) with `lara-izitoast` and SweetAlert2 wiring.
   - Added `config/admin-menu.php.stub`, `config/permissions.php.stub`, `DashboardController.php.stub`, and `VuexyInstaller`.
   - Verified with `VuexyInstallerTest` (Pest) & `Laravel Pint`.
-- [ ] **Phase 3: Auth & 4-Tier RBAC Engine**
-  - `FortifyInstaller` + `RbacInstaller` (Tier 1, 2, 3, 4 migrations, models, traits, middlewares, `Gate::before()`, seeders).
+- [x] **Phase 3: Auth & 4-Tier RBAC Engine**
+  - Added `ProviderInjector`, `FortifyInstaller`, and `RbacInstaller`.
+  - Authored Fortify config, `FortifyServiceProvider`, tier-aware `LoginResponse`, `CreateNewUser`, `EnsureUserIsActive`, `EnsureUserIsAdmin`, and `User` model stubs.
+  - Authored Standard RBAC stubs (Tier 2 & 3: `roles`, `role_user`, `Role`, `HasRoles`, `EnsurePermission`, `RbacServiceProvider`).
+  - Authored Scoped Multi-Group RBAC stubs (Tier 4: `role_groups`, `roles`, `role_user`, `RoleGroup`, `Role`, `RoleUser`, `HasScopedRoles`, `BelongsToScope`, `EnsureRoleGroup`, `EnsurePermission`, `EnsureScopeAccess`, `RbacServiceProvider`).
+  - Verified all 4 tiers + PHP syntax linting with `AuthAndRbacInstallerTest` & `Laravel Pint`.
 - [ ] **Phase 4: Core CRUD Modules**
   - `Profile`, `Users`, `Roles` modules (Controllers, FormRequests, Actions, Blade views, Installers).
 - [ ] **Phase 5: Optional Modules & CLI Commands**

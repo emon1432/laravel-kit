@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    [
+        'key' => 'dashboard',
+        'title' => 'Dashboard',
+        'icon' => 'ti tabler-smart-home',
+        'route' => 'admin.dashboard',
+        'active_pattern' => 'admin.dashboard',
+    ],
+
+    // [laravel-kit:menu-items]
+];

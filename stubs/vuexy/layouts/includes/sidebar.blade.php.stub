@@ -1,0 +1,117 @@
+@php
+    $menuItems = config('admin-menu', []);
+    $isTierOne = config('kit.tier') === 'tier-1';
+    $canAccess = static function (?string $permission) use ($isTierOne): bool {
+        if ($permission === null || $permission === '' || $isTierOne) {
+            return true;
+        }
+
+        return auth()->check() && auth()->user()->can($permission);
+    };
+@endphp
+
+<aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
+    <div class="app-brand demo">
+        <a href="{{ route('admin.dashboard') }}" class="app-brand-link">
+            <span class="app-brand-logo demo">
+                <span class="text-primary">
+                    <i class="icon-base ti tabler-brand-laravel icon-lg"></i>
+                </span>
+            </span>
+            <span class="app-brand-text demo menu-text fw-bold ms-3">{{ config('app.name') }}</span>
+        </a>
+
+        <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
+            <i class="icon-base ti menu-toggle-icon d-none d-xl-block"></i>
+            <i class="icon-base ti tabler-x d-block d-xl-none"></i>
+        </a>
+    </div>
+
+    <div class="menu-inner-shadow"></div>
+
+    <ul class="menu-inner py-1">
+        @foreach ($menuItems as $item)
+            @if (($item['type'] ?? 'item') === 'header')
+                <li class="menu-header small">
+                    <span class="menu-header-text">{{ __($item['title'] ?? '') }}</span>
+                </li>
+                @continue
+            @endif
+
+            @php
+                $children = $item['children'] ?? [];
+                $visibleChildren = array_values(array_filter(
+                    $children,
+                    static fn (array $child): bool => $canAccess($child['permission'] ?? null)
+                ));
+            @endphp
+
+            @if (! empty($children))
+                @if (empty($visibleChildren))
+                    @continue
+                @endif
+
+                @php
+                    $isOpen = false;
+                    foreach ($visibleChildren as $child) {
+                        $pattern = $child['active_pattern'] ?? ($child['route'] ?? '');
+                        if ($pattern !== '' && request()->routeIs($pattern)) {
+                            $isOpen = true;
+                            break;
+                        }
+                    }
+                @endphp
+
+                <li class="menu-item {{ $isOpen ? 'active open' : '' }}">
+                    <a href="javascript:void(0);" class="menu-link menu-toggle">
+                        @if (! empty($item['icon']))
+                            <i class="menu-icon icon-base {{ $item['icon'] }}"></i>
+                        @endif
+                        <div>{{ __($item['title'] ?? '') }}</div>
+                    </a>
+                    <ul class="menu-sub">
+                        @foreach ($visibleChildren as $child)
+                            @php
+                                $childRoute = $child['route'] ?? null;
+                                $childActive = ! empty($child['active_pattern'])
+                                    ? request()->routeIs($child['active_pattern'])
+                                    : ($childRoute !== null && request()->routeIs($childRoute));
+                                $childUrl = ($childRoute !== null && \Illuminate\Support\Facades\Route::has($childRoute))
+                                    ? route($childRoute)
+                                    : ($child['url'] ?? '#');
+                            @endphp
+                            <li class="menu-item {{ $childActive ? 'active' : '' }}">
+                                <a href="{{ $childUrl }}" class="menu-link">
+                                    <div>{{ __($child['title'] ?? '') }}</div>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </li>
+            @else
+                @if (! $canAccess($item['permission'] ?? null))
+                    @continue
+                @endif
+
+                @php
+                    $routeName = $item['route'] ?? null;
+                    $isActive = ! empty($item['active_pattern'])
+                        ? request()->routeIs($item['active_pattern'])
+                        : ($routeName !== null && request()->routeIs($routeName));
+                    $url = ($routeName !== null && \Illuminate\Support\Facades\Route::has($routeName))
+                        ? route($routeName)
+                        : ($item['url'] ?? '#');
+                @endphp
+
+                <li class="menu-item {{ $isActive ? 'active' : '' }}">
+                    <a href="{{ $url }}" class="menu-link">
+                        @if (! empty($item['icon']))
+                            <i class="menu-icon icon-base {{ $item['icon'] }}"></i>
+                        @endif
+                        <div>{{ __($item['title'] ?? '') }}</div>
+                    </a>
+                </li>
+            @endif
+        @endforeach
+    </ul>
+</aside>

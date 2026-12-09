@@ -1,0 +1,61 @@
+{
+    "name": "emon1432/laravel-kit",
+    "description": "Interactive Laravel scaffolding package for Vuexy Admin Panel, 4-Tier Auth & Custom Generic RBAC/Scoping, and reusable CRUD modules.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "laravel",
+        "boilerplate",
+        "scaffolding",
+        "vuexy",
+        "rbac",
+        "admin-panel"
+    ],
+    "authors": [
+        {
+            "name": "Emon",
+            "homepage": "https://github.com/emon1432"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "illuminate/console": "^12.0|^13.0",
+        "illuminate/filesystem": "^12.0|^13.0",
+        "illuminate/support": "^12.0|^13.0",
+        "laravel/prompts": "^0.3"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Emon1432\\LaravelKit\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Emon1432\\LaravelKit\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Emon1432\\LaravelKit\\LaravelKitServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/pest",
+        "format": "vendor/bin/pint"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

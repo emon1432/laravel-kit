@@ -38,6 +38,7 @@
                             value="{{ old('name', $user?->name) }}"
                             class="form-control @error('name') is-invalid @enderror"
                             required
+                            autocomplete="name"
                         />
                         @error('name')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -53,6 +54,7 @@
                             value="{{ old('email', $user?->email) }}"
                             class="form-control @error('email') is-invalid @enderror"
                             required
+                            autocomplete="email"
                         />
                         @error('email')
                             <div class="invalid-feedback">{{ $message }}</div>
@@ -67,6 +69,7 @@
                             name="phone"
                             value="{{ old('phone', $user?->phone) }}"
                             class="form-control @error('phone') is-invalid @enderror"
+                            autocomplete="tel"
                         />
                         @error('phone')
                             <div class="invalid-feedback">{{ $message }}</div>

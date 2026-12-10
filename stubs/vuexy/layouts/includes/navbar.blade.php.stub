@@ -31,17 +31,17 @@
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-theme">
                     <li>
                         <button type="button" class="dropdown-item align-items-center active" data-bs-theme-value="light">
-                            <span><i class="icon-base ti tabler-sun icon-22px me-3"></i>{{ __('Light') }}</span>
+                            <span data-icon="sun"><i class="icon-base ti tabler-sun icon-22px me-3"></i>{{ __('Light') }}</span>
                         </button>
                     </li>
                     <li>
                         <button type="button" class="dropdown-item align-items-center" data-bs-theme-value="dark">
-                            <span><i class="icon-base ti tabler-moon-stars icon-22px me-3"></i>{{ __('Dark') }}</span>
+                            <span data-icon="moon-stars"><i class="icon-base ti tabler-moon-stars icon-22px me-3"></i>{{ __('Dark') }}</span>
                         </button>
                     </li>
                     <li>
                         <button type="button" class="dropdown-item align-items-center" data-bs-theme-value="system">
-                            <span><i class="icon-base ti tabler-device-desktop-analytics icon-22px me-3"></i>{{ __('System') }}</span>
+                            <span data-icon="device-desktop-analytics"><i class="icon-base ti tabler-device-desktop-analytics icon-22px me-3"></i>{{ __('System') }}</span>
                         </button>
                     </li>
                 </ul>

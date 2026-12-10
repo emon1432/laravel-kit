@@ -42,7 +42,7 @@ trait HasRoles
 
         /** @var list<string> */
         return Cache::remember($cacheKey, now()->addHours(6), function (): array {
-            $roles = $this->roles()->where('status', 'active')->get(['id', 'slug', 'permissions']);
+            $roles = $this->roles()->where('roles.status', 'active')->get(['roles.id', 'roles.slug', 'roles.permissions']);
 
             $permissions = [];
             foreach ($roles as $role) {

@@ -1,0 +1,158 @@
+@extends('admin.layouts.app')
+
+@section('title', __('My Profile').' - '.config('app.name'))
+@section('page_title', __('My Profile'))
+
+@section('content')
+    <div class="row g-6">
+        {{-- Profile Information --}}
+        <div class="col-12 col-lg-7">
+            <div class="card">
+                <h5 class="card-header">{{ __('Profile Details') }}</h5>
+                <div class="card-body">
+                    <form method="POST" action="{{ route('admin.profile.update') }}" enctype="multipart/form-data">
+                        @csrf
+                        @method('PUT')
+
+                        @php
+                            $avatarUrl = ! empty($user->avatar)
+                                ? asset('storage/'.$user->avatar)
+                                : asset('admin/img/avatars/default.png');
+                        @endphp
+
+                        <div class="d-flex align-items-center gap-4 mb-6">
+                            <img
+                                src="{{ $avatarUrl }}"
+                                alt="{{ $user->name }}"
+                                class="rounded-circle object-fit-cover"
+                                width="72"
+                                height="72"
+                            />
+                            <div>
+                                <label for="avatar" class="form-label mb-1">{{ __('Profile Photo') }}</label>
+                                <input
+                                    type="file"
+                                    id="avatar"
+                                    name="avatar"
+                                    class="form-control form-control-sm @error('avatar') is-invalid @enderror"
+                                    accept="image/jpeg,image/png,image/webp"
+                                />
+                                <small class="text-body-secondary">{{ __('Allowed JPG, PNG, WEBP. Max 2MB.') }}</small>
+                                @error('avatar')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label for="name" class="form-label">{{ __('Full Name') }}</label>
+                                <input
+                                    type="text"
+                                    id="name"
+                                    name="name"
+                                    value="{{ old('name', $user->name) }}"
+                                    class="form-control @error('name') is-invalid @enderror"
+                                    required
+                                />
+                                @error('name')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="email" class="form-label">{{ __('Email Address') }}</label>
+                                <input
+                                    type="email"
+                                    id="email"
+                                    name="email"
+                                    value="{{ old('email', $user->email) }}"
+                                    class="form-control @error('email') is-invalid @enderror"
+                                    required
+                                />
+                                @error('email')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="phone" class="form-label">{{ __('Phone') }}</label>
+                                <input
+                                    type="text"
+                                    id="phone"
+                                    name="phone"
+                                    value="{{ old('phone', $user->phone) }}"
+                                    class="form-control @error('phone') is-invalid @enderror"
+                                />
+                                @error('phone')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <button type="submit" class="btn btn-primary">{{ __('Save Changes') }}</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        {{-- Change Password --}}
+        <div class="col-12 col-lg-5">
+            <div class="card">
+                <h5 class="card-header">{{ __('Change Password') }}</h5>
+                <div class="card-body">
+                    <form method="POST" action="{{ route('admin.profile.password') }}">
+                        @csrf
+                        @method('PUT')
+
+                        <div class="mb-4">
+                            <label for="current_password" class="form-label">{{ __('Current Password') }}</label>
+                            <input
+                                type="password"
+                                id="current_password"
+                                name="current_password"
+                                class="form-control @error('current_password') is-invalid @enderror"
+                                required
+                                autocomplete="current-password"
+                            />
+                            @error('current_password')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="password" class="form-label">{{ __('New Password') }}</label>
+                            <input
+                                type="password"
+                                id="password"
+                                name="password"
+                                class="form-control @error('password') is-invalid @enderror"
+                                required
+                                autocomplete="new-password"
+                            />
+                            @error('password')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="mb-6">
+                            <label for="password_confirmation" class="form-label">{{ __('Confirm New Password') }}</label>
+                            <input
+                                type="password"
+                                id="password_confirmation"
+                                name="password_confirmation"
+                                class="form-control"
+                                required
+                                autocomplete="new-password"
+                            />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">{{ __('Update Password') }}</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

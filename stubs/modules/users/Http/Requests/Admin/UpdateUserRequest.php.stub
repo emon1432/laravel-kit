@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests\Admin;
+
+use App\Models\User;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+
+class UpdateUserRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        /** @var User|null $targetUser */
+        $targetUser = $this->route('user');
+
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => [
+                'required',
+                'string',
+                'email',
+                'max:255',
+                Rule::unique(User::class, 'email')->ignore($targetUser?->getKey()),
+            ],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'status' => ['required', Rule::in(['active', 'inactive'])],
+            'password' => ['nullable', 'string', Password::default(), 'confirmed'],
+            {{USER_TYPE_RULES}}
+            {{ROLE_RULES}}
+        ];
+    }
+}

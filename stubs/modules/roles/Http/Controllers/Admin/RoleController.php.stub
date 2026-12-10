@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Actions\Admin\SaveRoleAction;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreRoleRequest;
+use App\Http\Requests\Admin\UpdateRoleRequest;
+use App\Models\Role;
+{{ROLE_GROUP_MODEL_IMPORT}}
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+class RoleController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('search', ''));
+        $roleGroupId = $request->query('role_group_id');
+
+        $roles = Role::query()
+            ->withCount('users')
+            {{ROLE_EAGER_LOAD}}
+            ->when($search !== '', static function ($query) use ($search): void {
+                $query->where(static function ($q) use ($search): void {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('slug', 'like', "%{$search}%");
+                });
+            })
+            {{ROLE_GROUP_FILTER}}
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.pages.roles.index', [
+            'roles' => $roles,
+            'search' => $search,
+            'roleGroupId' => $roleGroupId,
+            {{ROLE_GROUPS_VIEW_DATA}}
+        ]);
+    }
+
+    public function create(): View
+    {
+        return view('admin.pages.roles.form', [
+            'role' => null,
+            'permissionGroups' => config('permissions', []),
+            {{ROLE_GROUPS_VIEW_DATA}}
+        ]);
+    }
+
+    public function store(StoreRoleRequest $request, SaveRoleAction $action): RedirectResponse
+    {
+        $action->execute($request->validated());
+
+        notify()->success(__('Role created successfully.'), __('Success'));
+
+        return redirect()->route('admin.roles.index');
+    }
+
+    public function edit(Role $role): View
+    {
+        return view('admin.pages.roles.form', [
+            'role' => $role,
+            'permissionGroups' => config('permissions', []),
+            {{ROLE_GROUPS_VIEW_DATA}}
+        ]);
+    }
+
+    public function update(UpdateRoleRequest $request, Role $role, SaveRoleAction $action): RedirectResponse
+    {
+        $action->execute($request->validated(), $role);
+
+        notify()->success(__('Role updated successfully.'), __('Success'));
+
+        return redirect()->route('admin.roles.index');
+    }
+
+    public function destroy(Role $role): RedirectResponse
+    {
+        if ($role->is_system) {
+            notify()->error(__('System roles cannot be deleted.'), __('Error'));
+
+            return back();
+        }
+
+        $role->delete();
+
+        notify()->success(__('Role deleted successfully.'), __('Success'));
+
+        return redirect()->route('admin.roles.index');
+    }
+}

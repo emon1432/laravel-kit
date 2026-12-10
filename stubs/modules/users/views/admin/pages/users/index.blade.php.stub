@@ -1,0 +1,164 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Users').' - '.config('app.name'))
+@section('page_title', __('Users'))
+
+@section('content')
+    @php
+        $isTierOne = config('kit.tier') === 'tier-1';
+    @endphp
+
+    <div class="card">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <h5 class="mb-0">{{ __('Users List') }}</h5>
+
+            @if ($isTierOne || auth()->user()?->can('users.create'))
+                <a href="{{ route('admin.users.create') }}" class="btn btn-primary">
+                    <i class="icon-base ti tabler-plus me-1"></i>
+                    {{ __('Add User') }}
+                </a>
+            @endif
+        </div>
+
+        <div class="card-body border-top">
+            <form method="GET" action="{{ route('admin.users.index') }}" class="row g-3 mb-4">
+                <div class="col-md-5">
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ $search }}"
+                        class="form-control"
+                        placeholder="{{ __('Search by name, email or phone...') }}"
+                    />
+                </div>
+                <div class="col-md-3">
+                    <select name="status" class="form-select">
+                        <option value="">{{ __('All Status') }}</option>
+                        <option value="active" @selected($status === 'active')>{{ __('Active') }}</option>
+                        <option value="inactive" @selected($status === 'inactive')>{{ __('Inactive') }}</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-label-primary">{{ __('Filter') }}</button>
+                    @if ($search !== '' || $status !== '')
+                        <a href="{{ route('admin.users.index') }}" class="btn btn-label-secondary">{{ __('Reset') }}</a>
+                    @endif
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>{{ __('User') }}</th>
+                            <th>{{ __('Phone') }}</th>
+                            @if (! $isTierOne)
+                                <th>{{ __('Roles') }}</th>
+                            @endif
+                            <th>{{ __('Status') }}</th>
+                            <th class="text-end">{{ __('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($users as $user)
+                            @php
+                                $avatarUrl = ! empty($user->avatar)
+                                    ? asset('storage/'.$user->avatar)
+                                    : asset('admin/img/avatars/default.png');
+                            @endphp
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-3">
+                                        <img
+                                            src="{{ $avatarUrl }}"
+                                            alt="{{ $user->name }}"
+                                            class="rounded-circle object-fit-cover"
+                                            width="38"
+                                            height="38"
+                                        />
+                                        <div>
+                                            <div class="fw-medium text-heading">{{ $user->name }}</div>
+                                            <small class="text-body-secondary">{{ $user->email }}</small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>{{ $user->phone ?: '-' }}</td>
+                                @if (! $isTierOne)
+                                    <td>
+                                        @forelse ($user->roles as $role)
+                                            <span class="badge bg-label-primary me-1">{{ $role->name }}</span>
+                                        @empty
+                                            <span class="text-body-secondary">-</span>
+                                        @endforelse
+                                    </td>
+                                @endif
+                                <td>
+                                    @if ($isTierOne || auth()->user()?->can('users.edit'))
+                                        <form method="POST" action="{{ route('admin.users.toggle-status', $user) }}" class="d-inline">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button
+                                                type="submit"
+                                                class="btn btn-xs {{ $user->status === 'active' ? 'btn-label-success' : 'btn-label-secondary' }}"
+                                            >
+                                                {{ $user->status === 'active' ? __('Active') : __('Inactive') }}
+                                            </button>
+                                        </form>
+                                    @else
+                                        <span class="badge {{ $user->status === 'active' ? 'bg-label-success' : 'bg-label-secondary' }}">
+                                            {{ ucfirst((string) $user->status) }}
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        @if ($isTierOne || auth()->user()?->can('users.edit'))
+                                            <a
+                                                href="{{ route('admin.users.edit', $user) }}"
+                                                class="btn btn-sm btn-icon btn-text-secondary rounded-pill"
+                                                title="{{ __('Edit') }}"
+                                            >
+                                                <i class="icon-base ti tabler-pencil"></i>
+                                            </a>
+                                        @endif
+
+                                        @if (($isTierOne || auth()->user()?->can('users.delete')) && auth()->id() !== $user->id)
+                                            <form
+                                                method="POST"
+                                                action="{{ route('admin.users.destroy', $user) }}"
+                                                class="d-inline js-delete-form"
+                                                data-confirm-message="{{ __('Delete this user account?') }}"
+                                            >
+                                                @csrf
+                                                @method('DELETE')
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-sm btn-icon btn-text-danger rounded-pill"
+                                                    title="{{ __('Delete') }}"
+                                                >
+                                                    <i class="icon-base ti tabler-trash"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="{{ $isTierOne ? 4 : 5 }}" class="text-center py-6 text-body-secondary">
+                                    {{ __('No users found.') }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            @if ($users->hasPages())
+                <div class="mt-4">
+                    {{ $users->links() }}
+                </div>
+            @endif
+        </div>
+    </div>
+@endsection

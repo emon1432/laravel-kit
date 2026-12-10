@@ -1,0 +1,230 @@
+@extends('admin.layouts.app')
+
+@php
+    $isEdit = $role !== null;
+    $isTierFour = config('kit.tier') === 'tier-4';
+    $isSuperAdmin = $role !== null && $role->isSuperAdmin();
+    $selectedPermissions = old('permissions', $role?->permissions ?? []);
+    if (! is_array($selectedPermissions)) {
+        $selectedPermissions = [];
+    }
+@endphp
+
+@section('title', ($isEdit ? __('Edit Role') : __('Create Role')).' - '.config('app.name'))
+@section('page_title', $isEdit ? __('Edit Role') : __('Create Role'))
+
+@section('content')
+    <div class="card">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <h5 class="mb-0">{{ $isEdit ? __('Edit Role') : __('Create Role') }}</h5>
+            <a href="{{ route('admin.roles.index') }}" class="btn btn-label-secondary">
+                <i class="icon-base ti tabler-arrow-left me-1"></i>
+                {{ __('Back') }}
+            </a>
+        </div>
+
+        <div class="card-body border-top">
+            <form
+                method="POST"
+                action="{{ $isEdit ? route('admin.roles.update', $role) : route('admin.roles.store') }}"
+                id="role-permissions-form"
+            >
+                @csrf
+                @if ($isEdit)
+                    @method('PUT')
+                @endif
+
+                <div class="row g-4 mb-6">
+                    <div class="col-md-5">
+                        <label for="name" class="form-label">{{ __('Role Name') }} <span class="text-danger">*</span></label>
+                        <input
+                            type="text"
+                            id="name"
+                            name="name"
+                            value="{{ old('name', $role?->name) }}"
+                            class="form-control @error('name') is-invalid @enderror"
+                            required
+                        />
+                        @error('name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    @if ($isTierFour)
+                        <div class="col-md-4">
+                            <label for="role_group_id" class="form-label">{{ __('Role Group') }} <span class="text-danger">*</span></label>
+                            <select
+                                id="role_group_id"
+                                name="role_group_id"
+                                class="form-select @error('role_group_id') is-invalid @enderror"
+                                required
+                            >
+                                <option value="">{{ __('Select Role Group') }}</option>
+                                @foreach ($roleGroups as $group)
+                                    <option
+                                        value="{{ $group->id }}"
+                                        @selected((string) old('role_group_id', $role?->role_group_id) === (string) $group->id)
+                                    >
+                                        {{ $group->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('role_group_id')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    @endif
+
+                    <div class="col-md-3">
+                        <label for="status" class="form-label">{{ __('Status') }} <span class="text-danger">*</span></label>
+                        <select id="status" name="status" class="form-select @error('status') is-invalid @enderror" required>
+                            <option value="active" @selected(old('status', $role?->status ?? 'active') === 'active')>{{ __('Active') }}</option>
+                            <option value="inactive" @selected(old('status', $role?->status) === 'inactive')>{{ __('Inactive') }}</option>
+                        </select>
+                        @error('status')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <h6 class="mb-0">{{ __('Permissions Matrix') }}</h6>
+
+                    @if (! $isSuperAdmin)
+                        <div class="form-check mb-0">
+                            <input type="checkbox" class="form-check-input" id="select-all-permissions" />
+                            <label class="form-check-label fw-medium" for="select-all-permissions">
+                                {{ __('Select All Permissions') }}
+                            </label>
+                        </div>
+                    @endif
+                </div>
+
+                @if ($isSuperAdmin)
+                    <div class="alert alert-info mb-6">
+                        {{ __('Super Admin automatically has unrestricted access to all permissions.') }}
+                    </div>
+                @else
+                    <div class="row g-4 mb-6">
+                        @foreach ($permissionGroups as $group => $actions)
+                            <div class="col-md-6 col-lg-4">
+                                <div class="border rounded p-4 h-100 js-permission-group" data-group="{{ $group }}">
+                                    <div class="d-flex align-items-center justify-content-between pb-2 mb-3 border-bottom">
+                                        <span class="fw-semibold text-capitalize">{{ str_replace(['-', '_'], ' ', (string) $group) }}</span>
+                                        <div class="form-check mb-0">
+                                            <input
+                                                type="checkbox"
+                                                class="form-check-input js-group-toggle"
+                                                id="group-toggle-{{ $group }}"
+                                            />
+                                            <label class="form-check-label small" for="group-toggle-{{ $group }}">
+                                                {{ __('All') }}
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex flex-column gap-2">
+                                        @foreach ($actions as $action)
+                                            @php
+                                                $permKey = $group.'.'.$action;
+                                                $inputId = 'perm-'.$group.'-'.$action;
+                                            @endphp
+                                            <div class="form-check mb-0">
+                                                <input
+                                                    type="checkbox"
+                                                    class="form-check-input js-permission-checkbox"
+                                                    id="{{ $inputId }}"
+                                                    name="permissions[]"
+                                                    value="{{ $permKey }}"
+                                                    @checked(in_array($permKey, $selectedPermissions, true))
+                                                />
+                                                <label class="form-check-label text-capitalize" for="{{ $inputId }}">
+                                                    {{ str_replace(['-', '_'], ' ', (string) $action) }}
+                                                </label>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        {{ $isEdit ? __('Update Role') : __('Create Role') }}
+                    </button>
+                    <a href="{{ route('admin.roles.index') }}" class="btn btn-label-secondary">{{ __('Cancel') }}</a>
+                </div>
+            </form>
+        </div>
+    </div>
+@endsection
+
+@push('scripts')
+    <script>
+        (function () {
+            'use strict';
+
+            const form = document.getElementById('role-permissions-form');
+            if (!form) {
+                return;
+            }
+
+            const masterToggle = document.getElementById('select-all-permissions');
+
+            function syncStates() {
+                const groups = form.querySelectorAll('.js-permission-group');
+                let allChecked = groups.length > 0;
+
+                groups.forEach(function (groupEl) {
+                    const checkboxes = groupEl.querySelectorAll('.js-permission-checkbox');
+                    const groupToggle = groupEl.querySelector('.js-group-toggle');
+                    const checkedCount = Array.from(checkboxes).filter(function (cb) {
+                        return cb.checked;
+                    }).length;
+
+                    const groupAllChecked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+                    if (groupToggle) {
+                        groupToggle.checked = groupAllChecked;
+                    }
+                    if (!groupAllChecked) {
+                        allChecked = false;
+                    }
+                });
+
+                if (masterToggle) {
+                    masterToggle.checked = allChecked;
+                }
+            }
+
+            form.addEventListener('change', function (event) {
+                const target = event.target;
+
+                if (target.id === 'select-all-permissions') {
+                    form.querySelectorAll('.js-permission-checkbox, .js-group-toggle').forEach(function (cb) {
+                        cb.checked = target.checked;
+                    });
+                    return;
+                }
+
+                if (target.classList.contains('js-group-toggle')) {
+                    const groupEl = target.closest('.js-permission-group');
+                    if (groupEl) {
+                        groupEl.querySelectorAll('.js-permission-checkbox').forEach(function (cb) {
+                            cb.checked = target.checked;
+                        });
+                    }
+                    syncStates();
+                    return;
+                }
+
+                if (target.classList.contains('js-permission-checkbox')) {
+                    syncStates();
+                }
+            });
+
+            syncStates();
+        })();
+    </script>
+@endpush

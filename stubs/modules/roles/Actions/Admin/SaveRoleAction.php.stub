@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Admin;
+
+use App\Models\Role;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class SaveRoleAction
+{
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    public function execute(array $validated, ?Role $role = null): Role
+    {
+        return DB::transaction(function () use ($validated, $role): Role {
+            $isSuperAdmin = $role !== null && $role->isSuperAdmin();
+
+            $payload = [
+                'name' => (string) $validated['name'],
+                'status' => (string) ($validated['status'] ?? 'active'),
+                'permissions' => $isSuperAdmin
+                    ? ['*']
+                    : array_values(array_unique(array_map('strval', (array) ($validated['permissions'] ?? [])))),
+            ];
+
+            if (array_key_exists('role_group_id', $validated)) {
+                $payload['role_group_id'] = (int) $validated['role_group_id'];
+            }
+
+            if ($role === null) {
+                $payload['slug'] = $this->generateUniqueSlug((string) $validated['name'], $payload['role_group_id'] ?? null);
+                $payload['is_system'] = false;
+
+                return Role::create($payload);
+            }
+
+            if (! $role->is_system) {
+                $payload['slug'] = $this->generateUniqueSlug(
+                    (string) $validated['name'],
+                    $payload['role_group_id'] ?? null,
+                    $role->getKey(),
+                );
+            }
+
+            $role->update($payload);
+
+            return $role;
+        });
+    }
+
+    private function generateUniqueSlug(string $name, ?int $roleGroupId = null, ?int $ignoreId = null): string
+    {
+        $base = Str::slug($name);
+        $slug = $base !== '' ? $base : 'role';
+        $counter = 1;
+
+        while ($this->slugExists($slug, $roleGroupId, $ignoreId)) {
+            $slug = ($base !== '' ? $base : 'role').'-'.$counter;
+            $counter++;
+        }
+
+        return $slug;
+    }
+
+    private function slugExists(string $slug, ?int $roleGroupId, ?int $ignoreId): bool
+    {
+        return Role::query()
+            ->withTrashed()
+            ->where('slug', $slug)
+            ->when($roleGroupId !== null, static fn ($query) => $query->where('role_group_id', $roleGroupId))
+            ->when($ignoreId !== null, static fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->exists();
+    }
+}

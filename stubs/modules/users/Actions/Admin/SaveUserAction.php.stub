@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Admin;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+class SaveUserAction
+{
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    public function execute(array $validated, ?User $user = null): User
+    {
+        return DB::transaction(static function () use ($validated, $user): User {
+            $payload = [
+                'name' => (string) $validated['name'],
+                'email' => strtolower((string) $validated['email']),
+                'phone' => $validated['phone'] ?? null,
+                'status' => (string) ($validated['status'] ?? 'active'),
+            ];
+
+            if (array_key_exists('user_type', $validated)) {
+                $payload['user_type'] = (string) $validated['user_type'];
+            }
+
+            if (! empty($validated['password'])) {
+                $payload['password'] = Hash::make((string) $validated['password']);
+            }
+
+            if ($user === null) {
+                $user = User::create($payload);
+            } else {
+                $user->update($payload);
+            }
+
+            {{ROLE_SYNC_LOGIC}}
+
+            return $user;
+        });
+    }
+}

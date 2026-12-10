@@ -1,0 +1,146 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Roles & Permissions').' - '.config('app.name'))
+@section('page_title', __('Roles & Permissions'))
+
+@section('content')
+    @php
+        $isTierFour = config('kit.tier') === 'tier-4';
+    @endphp
+
+    <div class="card">
+        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <h5 class="mb-0">{{ __('Roles List') }}</h5>
+
+            @can('roles.create')
+                <a href="{{ route('admin.roles.create') }}" class="btn btn-primary">
+                    <i class="icon-base ti tabler-plus me-1"></i>
+                    {{ __('Add Role') }}
+                </a>
+            @endcan
+        </div>
+
+        <div class="card-body border-top">
+            <form method="GET" action="{{ route('admin.roles.index') }}" class="row g-3 mb-4">
+                <div class="col-md-5">
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ $search }}"
+                        class="form-control"
+                        placeholder="{{ __('Search by role name or slug...') }}"
+                    />
+                </div>
+
+                @if ($isTierFour)
+                    <div class="col-md-3">
+                        <select name="role_group_id" class="form-select">
+                            <option value="">{{ __('All Groups') }}</option>
+                            @foreach ($roleGroups as $group)
+                                <option value="{{ $group->id }}" @selected((string) $roleGroupId === (string) $group->id)>
+                                    {{ $group->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-label-primary">{{ __('Filter') }}</button>
+                    @if ($search !== '' || ! empty($roleGroupId))
+                        <a href="{{ route('admin.roles.index') }}" class="btn btn-label-secondary">{{ __('Reset') }}</a>
+                    @endif
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>{{ __('Role Name') }}</th>
+                            <th>{{ __('Slug') }}</th>
+                            @if ($isTierFour)
+                                <th>{{ __('Group') }}</th>
+                            @endif
+                            <th>{{ __('Users') }}</th>
+                            <th>{{ __('Status') }}</th>
+                            <th class="text-end">{{ __('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($roles as $role)
+                            <tr>
+                                <td>
+                                    <span class="fw-medium text-heading">{{ $role->name }}</span>
+                                    @if ($role->is_system)
+                                        <span class="badge bg-label-warning ms-1">{{ __('System') }}</span>
+                                    @endif
+                                </td>
+                                <td><code>{{ $role->slug }}</code></td>
+                                @if ($isTierFour)
+                                    <td>
+                                        <span class="badge bg-label-info">{{ $role->group?->name ?? '-' }}</span>
+                                    </td>
+                                @endif
+                                <td>
+                                    <span class="badge bg-label-secondary">{{ $role->users_count }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge {{ $role->status === 'active' ? 'bg-label-success' : 'bg-label-secondary' }}">
+                                        {{ $role->status === 'active' ? __('Active') : __('Inactive') }}
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        @can('roles.edit')
+                                            <a
+                                                href="{{ route('admin.roles.edit', $role) }}"
+                                                class="btn btn-sm btn-icon btn-text-secondary rounded-pill"
+                                                title="{{ __('Edit') }}"
+                                            >
+                                                <i class="icon-base ti tabler-pencil"></i>
+                                            </a>
+                                        @endcan
+
+                                        @can('roles.delete')
+                                            @if (! $role->is_system)
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('admin.roles.destroy', $role) }}"
+                                                    class="d-inline js-delete-form"
+                                                    data-confirm-message="{{ __('Delete this role?') }}"
+                                                >
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-sm btn-icon btn-text-danger rounded-pill"
+                                                        title="{{ __('Delete') }}"
+                                                    >
+                                                        <i class="icon-base ti tabler-trash"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        @endcan
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="{{ $isTierFour ? 6 : 5 }}" class="text-center py-6 text-body-secondary">
+                                    {{ __('No roles found.') }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            @if ($roles->hasPages())
+                <div class="mt-4">
+                    {{ $roles->links() }}
+                </div>
+            @endif
+        </div>
+    </div>
+@endsection

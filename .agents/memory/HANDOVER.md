@@ -1,8 +1,8 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** Phase 3 Complete — Ready for Phase 4 (Core CRUD Modules: Profile, Users, Roles)
-- **Last Updated:** 2026-12-09
+- **Active Phase:** Phase 4 Complete — Ready for Phase 5 (Optional Modules & CLI Commands)
+- **Last Updated:** 2026-12-10
 
 ## Phase Checklist
 - [x] **Phase 0: Discovery, Architecture Blueprint & `.agents/` Setup**
@@ -26,8 +26,11 @@
   - Authored Standard RBAC stubs (Tier 2 & 3: `roles`, `role_user`, `Role`, `HasRoles`, `EnsurePermission`, `RbacServiceProvider`).
   - Authored Scoped Multi-Group RBAC stubs (Tier 4: `role_groups`, `roles`, `role_user`, `RoleGroup`, `Role`, `RoleUser`, `HasScopedRoles`, `BelongsToScope`, `EnsureRoleGroup`, `EnsurePermission`, `EnsureScopeAccess`, `RbacServiceProvider`).
   - Verified all 4 tiers + PHP syntax linting with `AuthAndRbacInstallerTest` & `Laravel Pint`.
-- [ ] **Phase 4: Core CRUD Modules**
-  - `Profile`, `Users`, `Roles` modules (Controllers, FormRequests, Actions, Blade views, Installers).
+- [x] **Phase 4: Core CRUD Modules**
+  - Implemented `Profile` module (`UpdateProfileRequest`, `UpdatePasswordRequest`, `ProfileController`, Vuexy Blade view, `ProfileModuleInstaller`).
+  - Implemented `Users` CRUD module (`StoreUserRequest`, `UpdateUserRequest`, `SaveUserAction`, `UserController`, Vuexy `index` & `form` views, `UserModuleInstaller`).
+  - Implemented `Roles` CRUD module (`StoreRoleRequest`, `UpdateRoleRequest`, `SaveRoleAction`, `RoleController`, Vuexy `index` & grouped permission matrix `form` views, `RoleModuleInstaller`).
+  - Verified Tier 1, Tier 2, Tier 4, idempotency, and PHP syntax linting with `CoreModulesInstallerTest` & `Laravel Pint`.
 - [ ] **Phase 5: Optional Modules & CLI Commands**
   - `Settings`, `Contact Us`, `Activity Log` modules + `kit:install`, `kit:add`, `kit:portal`.
 - [ ] **Phase 6: End-to-End Verification & Release**

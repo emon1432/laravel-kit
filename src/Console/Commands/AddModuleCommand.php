@@ -4,17 +4,78 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Console\Commands;
 
+use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
+use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
+use Emon1432\LaravelKit\Installers\SettingsModuleInstaller;
+use Emon1432\LaravelKit\Support\KitManifest;
+use Emon1432\LaravelKit\Support\MenuInjector;
+use Emon1432\LaravelKit\Support\PermissionInjector;
+use Emon1432\LaravelKit\Support\ProviderInjector;
+use Emon1432\LaravelKit\Support\RouteInjector;
+use Emon1432\LaravelKit\Support\StubPublisher;
 use Illuminate\Console\Command;
+use Illuminate\Filesystem\Filesystem;
+
+use function Laravel\Prompts\select;
 
 final class AddModuleCommand extends Command
 {
-    protected $signature = 'kit:add {module? : Module slug to install (settings, contact-us, activity-log)}';
+    protected $signature = 'kit:add
+        {module? : Module slug to install (settings, contact-us, activity-log)}
+        {--path= : Custom target application base path}';
 
     protected $description = 'Add an optional laravel-kit module to an existing project.';
 
-    public function handle(): int
+    public function handle(Filesystem $files): int
     {
-        $this->components->info('emon1432/laravel-kit module installer is registered and ready.');
+        $pathOpt = $this->option('path');
+        $basePath = is_string($pathOpt) && trim($pathOpt) !== '' ? trim($pathOpt) : null;
+
+        $manifest = new KitManifest($files, $basePath);
+
+        if (! $manifest->exists()) {
+            $this->components->error('Laravel Kit is not initialized in this project. Run `php artisan kit:install` first.');
+
+            return self::FAILURE;
+        }
+
+        $module = $this->argument('module');
+        if (! is_string($module) || trim($module) === '') {
+            $module = (string) select(
+                label: 'Which module would you like to add?',
+                options: [
+                    'settings' => 'System Settings (Key-Value + Cache + setting() helper)',
+                    'contact-us' => 'Contact Us (Public submission + Admin inquiry inbox)',
+                    'activity-log' => 'Activity Log (Audit trail + LogsActivity trait)',
+                ],
+            );
+        }
+
+        $module = trim($module);
+        $tier = $manifest->tier();
+
+        $publisher = new StubPublisher($files);
+        $routeInjector = new RouteInjector($files, $basePath);
+        $menuInjector = new MenuInjector($files, $basePath);
+        $permissionInjector = new PermissionInjector($files, $basePath);
+        $providerInjector = new ProviderInjector($files, $basePath);
+
+        match ($module) {
+            'settings' => (new SettingsModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $providerInjector, $basePath))->install($tier, true),
+            'contact-us' => (new ContactModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($tier, true),
+            'activity-log' => (new ActivityLogModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($tier, true),
+            default => null,
+        };
+
+        if (! in_array($module, ['settings', 'contact-us', 'activity-log'], true)) {
+            $this->components->error("Unknown module [{$module}]. Available modules: settings, contact-us, activity-log.");
+
+            return self::FAILURE;
+        }
+
+        $manifest->addModule($module);
+
+        $this->components->info("Module [{$module}] installed successfully for {$tier}. Run `php artisan migrate` to apply new tables.");
 
         return self::SUCCESS;
     }

@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Traits;
+
+use App\Models\ActivityLog;
+use Illuminate\Database\Eloquent\Model;
+
+trait LogsActivity
+{
+    public static function bootLogsActivity(): void
+    {
+        static::created(static function (Model $model): void {
+            ActivityLog::record(
+                action: strtolower(class_basename($model)).'.created',
+                subject: $model,
+                properties: ['attributes' => $model->getAttributes()],
+                description: sprintf('Created %s #%s', class_basename($model), (string) $model->getKey()),
+            );
+        });
+
+        static::updated(static function (Model $model): void {
+            $changes = $model->getChanges();
+            unset($changes['updated_at'], $changes['password'], $changes['remember_token']);
+
+            if ($changes === []) {
+                return;
+            }
+
+            ActivityLog::record(
+                action: strtolower(class_basename($model)).'.updated',
+                subject: $model,
+                properties: ['changes' => $changes],
+                description: sprintf('Updated %s #%s', class_basename($model), (string) $model->getKey()),
+            );
+        });
+
+        static::deleted(static function (Model $model): void {
+            ActivityLog::record(
+                action: strtolower(class_basename($model)).'.deleted',
+                subject: $model,
+                description: sprintf('Deleted %s #%s', class_basename($model), (string) $model->getKey()),
+            );
+        });
+    }
+}

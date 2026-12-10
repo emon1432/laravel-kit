@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Admin;
+
+use App\Models\Setting;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+class UpdateSettingsAction
+{
+    /**
+     * @var array<string, string>
+     */
+    private const KEY_GROUPS = [
+        'site_name' => 'general',
+        'site_tagline' => 'general',
+        'contact_email' => 'contact',
+        'contact_phone' => 'contact',
+        'contact_address' => 'contact',
+        'facebook_url' => 'contact',
+        'twitter_url' => 'contact',
+        'linkedin_url' => 'contact',
+        'meta_title' => 'seo',
+        'meta_description' => 'seo',
+        'meta_keywords' => 'seo',
+    ];
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    public function execute(array $validated, ?UploadedFile $logo = null, ?UploadedFile $favicon = null): void
+    {
+        DB::transaction(static function () use ($validated, $logo, $favicon): void {
+            foreach (self::KEY_GROUPS as $key => $group) {
+                if (array_key_exists($key, $validated)) {
+                    Setting::setValue($key, $validated[$key], $group);
+                }
+            }
+
+            if ($logo !== null) {
+                $oldLogo = Setting::getValue('site_logo');
+                if (is_string($oldLogo) && $oldLogo !== '' && Storage::disk('public')->exists($oldLogo)) {
+                    Storage::disk('public')->delete($oldLogo);
+                }
+                Setting::setValue('site_logo', $logo->store('settings', 'public'), 'general', 'file');
+            }
+
+            if ($favicon !== null) {
+                $oldFavicon = Setting::getValue('site_favicon');
+                if (is_string($oldFavicon) && $oldFavicon !== '' && Storage::disk('public')->exists($oldFavicon)) {
+                    Storage::disk('public')->delete($oldFavicon);
+                }
+                Setting::setValue('site_favicon', $favicon->store('settings', 'public'), 'general', 'file');
+            }
+        });
+
+        Setting::flushCache();
+    }
+}

@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Actions\Admin\UpdateSettingsAction;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\UpdateSettingsRequest;
+use App\Models\Setting;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+
+class SettingController extends Controller
+{
+    public function edit(): View
+    {
+        return view('admin.pages.settings.edit', [
+            'settings' => Setting::allCached(),
+        ]);
+    }
+
+    public function update(UpdateSettingsRequest $request, UpdateSettingsAction $action): RedirectResponse
+    {
+        $action->execute(
+            $request->validated(),
+            $request->file('site_logo'),
+            $request->file('site_favicon'),
+        );
+
+        notify()->success(__('Settings updated successfully.'), __('Success'));
+
+        return redirect()->route('admin.settings.edit');
+    }
+}

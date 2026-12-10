@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use Illuminate\Support\ServiceProvider;
+
+class SettingsServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $helpers = app_path('Support/helpers.php');
+
+        if (is_file($helpers)) {
+            require_once $helpers;
+        }
+    }
+}

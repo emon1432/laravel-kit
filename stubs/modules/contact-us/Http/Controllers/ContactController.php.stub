@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreContactMessageRequest;
+use App\Models\ContactMessage;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+
+class ContactController extends Controller
+{
+    public function store(StoreContactMessageRequest $request): RedirectResponse|JsonResponse
+    {
+        $message = ContactMessage::create([
+            ...$request->validated(),
+            'status' => 'new',
+            'ip_address' => $request->ip(),
+        ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => __('Thank you for contacting us. We will get back to you shortly.'),
+                'id' => $message->id,
+            ], 201);
+        }
+
+        notify()->success(__('Thank you for contacting us. We will get back to you shortly.'), __('Sent'));
+
+        return back();
+    }
+}

@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** Phase 4 Complete — Ready for Phase 5 (Optional Modules & CLI Commands)
+- **Active Phase:** Phase 5 Complete — Ready for Phase 6 (End-to-End Verification & Release)
 - **Last Updated:** 2026-12-10
 
 ## Phase Checklist
@@ -31,7 +31,11 @@
   - Implemented `Users` CRUD module (`StoreUserRequest`, `UpdateUserRequest`, `SaveUserAction`, `UserController`, Vuexy `index` & `form` views, `UserModuleInstaller`).
   - Implemented `Roles` CRUD module (`StoreRoleRequest`, `UpdateRoleRequest`, `SaveRoleAction`, `RoleController`, Vuexy `index` & grouped permission matrix `form` views, `RoleModuleInstaller`).
   - Verified Tier 1, Tier 2, Tier 4, idempotency, and PHP syntax linting with `CoreModulesInstallerTest` & `Laravel Pint`.
-- [ ] **Phase 5: Optional Modules & CLI Commands**
-  - `Settings`, `Contact Us`, `Activity Log` modules + `kit:install`, `kit:add`, `kit:portal`.
+- [x] **Phase 5: Optional Modules & CLI Commands**
+  - Implemented `System Settings` module (`Setting`, `setting()` helper, `SettingsServiceProvider`, `UpdateSettingsRequest`, `UpdateSettingsAction`, `SettingController`, tabbed Vuexy view, `SettingsModuleInstaller`).
+  - Implemented `Contact Us` module (`ContactMessage`, `StoreContactMessageRequest`, public `ContactController`, admin `ContactMessageController`, Vuexy inbox/detail views, `ContactModuleInstaller`).
+  - Implemented `Activity Log` module (`ActivityLog`, `LogsActivity` trait, `ActivityLogController`, Vuexy audit trail view, `ActivityLogModuleInstaller`).
+  - Implemented `PortalInstaller` + `stubs/portal/*` and full interactive CLI commands (`kit:install`, `kit:add`, `kit:portal`).
+  - Verified end-to-end with `OptionalModulesAndCommandsTest` (Pest + `php -l` syntax checks) & `Laravel Pint`.
 - [ ] **Phase 6: End-to-End Verification & Release**
   - Automated Pest/Testbench tests + live smoke test on a fresh Laravel 13 app across all 4 tiers.

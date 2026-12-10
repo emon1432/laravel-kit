@@ -1,0 +1,248 @@
+@extends('admin.layouts.app')
+
+@section('title', __('System Settings').' - '.config('app.name'))
+@section('page_title', __('System Settings'))
+
+@section('content')
+    <div class="card">
+        <div class="card-header">
+            <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-general" role="tab">
+                        <i class="icon-base ti tabler-settings me-1"></i> {{ __('General') }}
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-contact" role="tab">
+                        <i class="icon-base ti tabler-address-book me-1"></i> {{ __('Contact & Social') }}
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-seo" role="tab">
+                        <i class="icon-base ti tabler-world-search me-1"></i> {{ __('SEO') }}
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <form method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data">
+            @csrf
+            @method('PUT')
+
+            <div class="card-body">
+                <div class="tab-content p-0">
+                    {{-- General --}}
+                    <div class="tab-pane fade show active" id="tab-general" role="tabpanel">
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label for="site_name" class="form-label">{{ __('Site Name') }} <span class="text-danger">*</span></label>
+                                <input
+                                    type="text"
+                                    id="site_name"
+                                    name="site_name"
+                                    value="{{ old('site_name', $settings['site_name'] ?? config('app.name')) }}"
+                                    class="form-control @error('site_name') is-invalid @enderror"
+                                    required
+                                />
+                                @error('site_name')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="site_tagline" class="form-label">{{ __('Tagline') }}</label>
+                                <input
+                                    type="text"
+                                    id="site_tagline"
+                                    name="site_tagline"
+                                    value="{{ old('site_tagline', $settings['site_tagline'] ?? '') }}"
+                                    class="form-control @error('site_tagline') is-invalid @enderror"
+                                />
+                                @error('site_tagline')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="site_logo" class="form-label">{{ __('Site Logo') }}</label>
+                                <input
+                                    type="file"
+                                    id="site_logo"
+                                    name="site_logo"
+                                    class="form-control @error('site_logo') is-invalid @enderror"
+                                    accept="image/*"
+                                />
+                                @if (! empty($settings['site_logo']))
+                                    <div class="mt-2">
+                                        <img src="{{ asset('storage/'.$settings['site_logo']) }}" alt="Site Logo" height="40" />
+                                    </div>
+                                @endif
+                                @error('site_logo')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="site_favicon" class="form-label">{{ __('Favicon') }}</label>
+                                <input
+                                    type="file"
+                                    id="site_favicon"
+                                    name="site_favicon"
+                                    class="form-control @error('site_favicon') is-invalid @enderror"
+                                    accept="image/*"
+                                />
+                                @if (! empty($settings['site_favicon']))
+                                    <div class="mt-2">
+                                        <img src="{{ asset('storage/'.$settings['site_favicon']) }}" alt="Favicon" height="32" />
+                                    </div>
+                                @endif
+                                @error('site_favicon')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Contact & Social --}}
+                    <div class="tab-pane fade" id="tab-contact" role="tabpanel">
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label for="contact_email" class="form-label">{{ __('Contact Email') }}</label>
+                                <input
+                                    type="email"
+                                    id="contact_email"
+                                    name="contact_email"
+                                    value="{{ old('contact_email', $settings['contact_email'] ?? '') }}"
+                                    class="form-control @error('contact_email') is-invalid @enderror"
+                                />
+                                @error('contact_email')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-6">
+                                <label for="contact_phone" class="form-label">{{ __('Contact Phone') }}</label>
+                                <input
+                                    type="text"
+                                    id="contact_phone"
+                                    name="contact_phone"
+                                    value="{{ old('contact_phone', $settings['contact_phone'] ?? '') }}"
+                                    class="form-control @error('contact_phone') is-invalid @enderror"
+                                />
+                                @error('contact_phone')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-12">
+                                <label for="contact_address" class="form-label">{{ __('Address') }}</label>
+                                <textarea
+                                    id="contact_address"
+                                    name="contact_address"
+                                    rows="2"
+                                    class="form-control @error('contact_address') is-invalid @enderror"
+                                >{{ old('contact_address', $settings['contact_address'] ?? '') }}</textarea>
+                                @error('contact_address')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="facebook_url" class="form-label">{{ __('Facebook URL') }}</label>
+                                <input
+                                    type="url"
+                                    id="facebook_url"
+                                    name="facebook_url"
+                                    value="{{ old('facebook_url', $settings['facebook_url'] ?? '') }}"
+                                    class="form-control @error('facebook_url') is-invalid @enderror"
+                                />
+                                @error('facebook_url')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="twitter_url" class="form-label">{{ __('Twitter / X URL') }}</label>
+                                <input
+                                    type="url"
+                                    id="twitter_url"
+                                    name="twitter_url"
+                                    value="{{ old('twitter_url', $settings['twitter_url'] ?? '') }}"
+                                    class="form-control @error('twitter_url') is-invalid @enderror"
+                                />
+                                @error('twitter_url')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="linkedin_url" class="form-label">{{ __('LinkedIn URL') }}</label>
+                                <input
+                                    type="url"
+                                    id="linkedin_url"
+                                    name="linkedin_url"
+                                    value="{{ old('linkedin_url', $settings['linkedin_url'] ?? '') }}"
+                                    class="form-control @error('linkedin_url') is-invalid @enderror"
+                                />
+                                @error('linkedin_url')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- SEO --}}
+                    <div class="tab-pane fade" id="tab-seo" role="tabpanel">
+                        <div class="row g-4">
+                            <div class="col-12">
+                                <label for="meta_title" class="form-label">{{ __('Meta Title') }}</label>
+                                <input
+                                    type="text"
+                                    id="meta_title"
+                                    name="meta_title"
+                                    value="{{ old('meta_title', $settings['meta_title'] ?? '') }}"
+                                    class="form-control @error('meta_title') is-invalid @enderror"
+                                />
+                                @error('meta_title')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-12">
+                                <label for="meta_description" class="form-label">{{ __('Meta Description') }}</label>
+                                <textarea
+                                    id="meta_description"
+                                    name="meta_description"
+                                    rows="3"
+                                    class="form-control @error('meta_description') is-invalid @enderror"
+                                >{{ old('meta_description', $settings['meta_description'] ?? '') }}</textarea>
+                                @error('meta_description')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
+                            <div class="col-12">
+                                <label for="meta_keywords" class="form-label">{{ __('Meta Keywords') }}</label>
+                                <input
+                                    type="text"
+                                    id="meta_keywords"
+                                    name="meta_keywords"
+                                    value="{{ old('meta_keywords', $settings['meta_keywords'] ?? '') }}"
+                                    class="form-control @error('meta_keywords') is-invalid @enderror"
+                                    placeholder="laravel, ecommerce, business"
+                                />
+                                @error('meta_keywords')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-footer border-top">
+                <button type="submit" class="btn btn-primary">{{ __('Save Settings') }}</button>
+            </div>
+        </form>
+    </div>
+@endsection

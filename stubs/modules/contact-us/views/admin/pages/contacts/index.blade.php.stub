@@ -1,0 +1,122 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Contact Inquiries').' - '.config('app.name'))
+@section('page_title', __('Contact Inquiries'))
+
+@section('content')
+    @php
+        $isTierOne = config('kit.tier') === 'tier-1';
+    @endphp
+
+    <div class="card">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <h5 class="mb-0">
+                {{ __('Inquiries') }}
+                @if ($unreadCount > 0)
+                    <span class="badge bg-label-danger ms-2">{{ $unreadCount }} {{ __('Unread') }}</span>
+                @endif
+            </h5>
+        </div>
+
+        <div class="card-body border-top">
+            <form method="GET" action="{{ route('admin.contacts.index') }}" class="row g-3 mb-4">
+                <div class="col-md-5">
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ $search }}"
+                        class="form-control"
+                        placeholder="{{ __('Search by name, email or subject...') }}"
+                    />
+                </div>
+                <div class="col-md-3">
+                    <select name="status" class="form-select">
+                        <option value="">{{ __('All Status') }}</option>
+                        <option value="new" @selected($status === 'new')>{{ __('New') }}</option>
+                        <option value="read" @selected($status === 'read')>{{ __('Read') }}</option>
+                        <option value="replied" @selected($status === 'replied')>{{ __('Replied') }}</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-label-primary">{{ __('Filter') }}</button>
+                    @if ($search !== '' || $status !== '')
+                        <a href="{{ route('admin.contacts.index') }}" class="btn btn-label-secondary">{{ __('Reset') }}</a>
+                    @endif
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>{{ __('Sender') }}</th>
+                            <th>{{ __('Subject') }}</th>
+                            <th>{{ __('Status') }}</th>
+                            <th>{{ __('Received') }}</th>
+                            <th class="text-end">{{ __('Actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($messages as $item)
+                            @php
+                                $badgeClass = match ($item->status) {
+                                    'new' => 'bg-label-danger',
+                                    'replied' => 'bg-label-success',
+                                    default => 'bg-label-secondary',
+                                };
+                            @endphp
+                            <tr>
+                                <td>
+                                    <div class="fw-medium text-heading">{{ $item->name }}</div>
+                                    <small class="text-body-secondary">{{ $item->email }}</small>
+                                </td>
+                                <td>{{ $item->subject ?: \Illuminate\Support\Str::limit($item->message, 50) }}</td>
+                                <td><span class="badge {{ $badgeClass }}">{{ ucfirst($item->status) }}</span></td>
+                                <td><small class="text-body-secondary">{{ $item->created_at?->diffForHumans() }}</small></td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1">
+                                        <a
+                                            href="{{ route('admin.contacts.show', $item) }}"
+                                            class="btn btn-sm btn-icon btn-text-secondary rounded-pill"
+                                            title="{{ __('View') }}"
+                                        >
+                                            <i class="icon-base ti tabler-eye"></i>
+                                        </a>
+                                        @if ($isTierOne || auth()->user()?->can('contacts.delete'))
+                                            <form
+                                                method="POST"
+                                                action="{{ route('admin.contacts.destroy', $item) }}"
+                                                class="d-inline js-delete-form"
+                                                data-confirm-message="{{ __('Delete this inquiry?') }}"
+                                            >
+                                                @csrf
+                                                @method('DELETE')
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-sm btn-icon btn-text-danger rounded-pill"
+                                                    title="{{ __('Delete') }}"
+                                                >
+                                                    <i class="icon-base ti tabler-trash"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="text-center py-6 text-body-secondary">
+                                    {{ __('No contact inquiries found.') }}
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+
+            @if ($messages->hasPages())
+                <div class="mt-4">{{ $messages->links() }}</div>
+            @endif
+        </div>
+    </div>
+@endsection

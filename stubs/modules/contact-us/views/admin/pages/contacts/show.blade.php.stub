@@ -1,0 +1,64 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Inquiry Details').' - '.config('app.name'))
+@section('page_title', __('Inquiry Details'))
+
+@section('content')
+    @php
+        $isTierOne = config('kit.tier') === 'tier-1';
+    @endphp
+
+    <div class="card">
+        <div class="card-header d-flex align-items-center justify-content-between">
+            <h5 class="mb-0">{{ $contact->subject ?: __('Contact Inquiry') }}</h5>
+            <a href="{{ route('admin.contacts.index') }}" class="btn btn-label-secondary">
+                <i class="icon-base ti tabler-arrow-left me-1"></i> {{ __('Back') }}
+            </a>
+        </div>
+
+        <div class="card-body border-top">
+            <div class="row g-4 mb-6">
+                <div class="col-md-4">
+                    <small class="text-body-secondary d-block">{{ __('Name') }}</small>
+                    <span class="fw-medium">{{ $contact->name }}</span>
+                </div>
+                <div class="col-md-4">
+                    <small class="text-body-secondary d-block">{{ __('Email') }}</small>
+                    <a href="mailto:{{ $contact->email }}">{{ $contact->email }}</a>
+                </div>
+                <div class="col-md-4">
+                    <small class="text-body-secondary d-block">{{ __('Phone') }}</small>
+                    <span>{{ $contact->phone ?: '-' }}</span>
+                </div>
+                <div class="col-md-4">
+                    <small class="text-body-secondary d-block">{{ __('Received At') }}</small>
+                    <span>{{ $contact->created_at?->format('Y-m-d H:i') }}</span>
+                </div>
+                <div class="col-md-4">
+                    <small class="text-body-secondary d-block">{{ __('IP Address') }}</small>
+                    <code>{{ $contact->ip_address ?: '-' }}</code>
+                </div>
+            </div>
+
+            <div class="p-4 bg-lighter rounded mb-6">
+                <h6 class="mb-2">{{ __('Message') }}</h6>
+                <p class="mb-0" style="white-space: pre-line;">{{ $contact->message }}</p>
+            </div>
+
+            @if ($isTierOne || auth()->user()?->can('contacts.reply'))
+                <form method="POST" action="{{ route('admin.contacts.status', $contact) }}" class="d-flex flex-wrap align-items-center gap-3">
+                    @csrf
+                    @method('PATCH')
+
+                    <select name="status" class="form-select" style="max-width: 220px;">
+                        <option value="new" @selected($contact->status === 'new')>{{ __('New') }}</option>
+                        <option value="read" @selected($contact->status === 'read')>{{ __('Read') }}</option>
+                        <option value="replied" @selected($contact->status === 'replied')>{{ __('Replied') }}</option>
+                    </select>
+
+                    <button type="submit" class="btn btn-primary">{{ __('Update Status') }}</button>
+                </form>
+            @endif
+        </div>
+    </div>
+@endsection

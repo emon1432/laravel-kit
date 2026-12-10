@@ -1,25 +1,97 @@
-# emon1432/laravel-kit
+# `emon1432/laravel-kit`
 
-Interactive `--dev` Laravel scaffolding package for **Vuexy Admin Panel**, **4-Tier Authentication & Custom Generic RBAC/Scoping**, and **reusable CRUD modules**.
+Interactive `--dev` Laravel scaffolding package (PHP 8.3+, Laravel 12/13+) for **Vuexy Admin Panel**, **4-Tier Authentication & Custom Generic RBAC/Scoping**, and **reusable CRUD modules**.
 
-## Features
-- **Pure `--dev` Scaffolding:** Generated projects have zero runtime dependency on `emon1432/laravel-kit`.
-- **4 Progressive Auth & RBAC Tiers:**
-  - `tier-1`: Simple Website + Admin Panel (no registration, no RBAC tables).
-  - `tier-2`: Website + Customer + RBAC Admin (`roles`, `role_user`, `config/permissions.php`).
-  - `tier-3`: Internal Management App + RBAC (no public website, login-first).
-  - `tier-4`: Multi-Group + Polymorphic Scoped Sub-Roles (`role_groups`, `roles`, `role_user`, `BelongsToScope`).
-- **Vuexy Admin Mastering:** Pure Blade + Bootstrap 5 + Vanilla JS/jQuery + `appslabke/lara-izitoast`.
-- **Reusable Modules:** Profile, Users CRUD, Roles CRUD, System Settings, Contact Us, Activity Log.
+> **Pure `--dev` Scaffolding:** All generated controllers, models, migrations, Blade views, and Vuexy assets live directly inside your Laravel application with **zero runtime dependency** on `emon1432/laravel-kit`.
 
-## Installation (Local Path or GitHub)
+---
+
+## Architecture Tiers
+
+| Tier | Best For | Auth & RBAC Included |
+| :--- | :--- | :--- |
+| **`tier-1`** | Simple Website + Admin Panel | Fortify login (no public registration), zero RBAC tables/middleware |
+| **`tier-2`** | E-commerce / Website + Customer + Admin | Public customer registration, `EnsureUserIsAdmin`, Standard 2-table RBAC (`roles`, `role_user`) |
+| **`tier-3`** | Internal Management App (HR, POS, School) | Login-only (no public registration), Standard 2-table RBAC |
+| **`tier-4`** | Multi-Vendor / Multi-Portal SaaS | `role_groups`, polymorphic scoped `roles` & `role_user`, `BelongsToScope`, dynamic portals (`kit:portal`) |
+
+---
+
+## Installation
+
+### Option 1: From GitHub Repository (Recommended for Teams / Multiple Machines)
+Add the VCS repository to your target Laravel project's `composer.json`:
 
 ```bash
-composer require emon1432/laravel-kit --dev
-php artisan kit:install
+composer config repositories.laravel-kit vcs https://github.com/emon1432/laravel-kit.git
+composer require emon1432/laravel-kit:dev-main --dev
 ```
 
+### Option 2: From Local Path (Instant Local Development)
+```bash
+composer config repositories.laravel-kit path "D:/emonideas/projects/laravel-boilerplate"
+composer require emon1432/laravel-kit:@dev --dev
+```
+
+---
+
 ## Commands
-- `php artisan kit:install` — Interactive full project setup wizard.
-- `php artisan kit:add [module]` — Add optional modules on-demand (`settings`, `contact-us`, `activity-log`).
-- `php artisan kit:portal <name>` — Scaffold a new Tier 4 portal (e.g. `seller`, `logistic`).
+
+### 1. Full Interactive Setup (`kit:install`)
+```bash
+php artisan kit:install
+```
+Non-interactive example:
+```bash
+php artisan kit:install \
+  --tier=tier-4 \
+  --prefix=admin \
+  --portals=admin,customer,seller \
+  --modules=settings,contact-us,activity-log \
+  --admin-name="Super Admin" \
+  --admin-email="admin@example.com" \
+  --admin-password="password" \
+  --no-interaction
+```
+
+Post-install steps in your Laravel app:
+```bash
+php artisan vendor:publish --provider="AppsLab\LaravelIziToast\IziToastServiceProvider" --force
+php artisan storage:link
+php artisan migrate
+php artisan db:seed --class=Database\\Seeders\\KitDatabaseSeeder
+```
+
+### 2. Add Optional Modules On-Demand (`kit:add`)
+Automatically detects your project's installed tier from `config/kit.php`:
+```bash
+php artisan kit:add settings
+php artisan kit:add contact-us
+php artisan kit:add activity-log
+```
+
+### 3. Scaffold a New Tier 4 Portal (`kit:portal`)
+```bash
+php artisan kit:portal logistic
+```
+Generates `routes/logistic.php`, `App\Http\Controllers\Logistic\DashboardController`, `resources/views/logistic/pages/dashboard.blade.php`, and wires `bootstrap/app.php` with `role.group:logistic`.
+
+---
+
+## Included Modules (v1.0)
+- **Vuexy Admin Core:** Mastered Bootstrap 5 layouts (`app`, `head`, `sidebar`, `navbar`, `footer`, `scripts`), Auth views, `config/admin-menu.php`, `appslabke/lara-izitoast`, SweetAlert2 delete confirmation.
+- **Profile & Security:** Profile details, avatar upload, password update.
+- **Users CRUD:** Search/filter, status toggle, soft delete, tier-aware `user_type` & role assignment.
+- **Roles & Permissions CRUD (Tier 2–4):** Config-driven `config/permissions.php`, grouped permission checkbox matrix, system role protection, `Gate::before()` + caching.
+- **System Settings (`settings`):** Key-Value `settings` table, cached `setting('site_name', 'Default')` helper, tabbed Vuexy UI.
+- **Contact Us (`contact-us`):** Rate-limited public submission (`POST /contact`) + Admin inquiry inbox.
+- **Activity Log (`activity-log`):** `activity_logs` table, `LogsActivity` model trait, Admin audit trail viewer.
+
+---
+
+## Package Development & Testing
+
+```bash
+composer test    # Run Pest + Orchestra Testbench suite
+composer format  # Format code with Laravel Pint
+```

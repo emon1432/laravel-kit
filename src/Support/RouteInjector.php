@@ -83,6 +83,16 @@ final class RouteInjector
         }
         $aliasBody = implode("\n", $lines);
 
+        // Case 1: $middleware->alias([ ... ]) already exists — append inside the same array so Laravel never overwrites earlier aliases.
+        if (preg_match('/\$middleware->alias\s*\(\s*\[/', $contents, $aliasMatches, PREG_OFFSET_CAPTURE) === 1) {
+            $insertPos = $aliasMatches[0][1] + strlen($aliasMatches[0][0]);
+            $updated = substr($contents, 0, $insertPos)."\n{$aliasBody}".substr($contents, $insertPos);
+            $this->files->put($path, $updated);
+
+            return true;
+        }
+
+        // Case 2: No $middleware->alias(...) yet — insert inside withMiddleware closure.
         $pattern = '/->withMiddleware\s*\(\s*function\s*\(\s*Middleware\s+\$middleware\s*\)\s*(?::\s*void\s*)?\{/';
 
         if (preg_match($pattern, $contents, $matches, PREG_OFFSET_CAPTURE) !== 1) {

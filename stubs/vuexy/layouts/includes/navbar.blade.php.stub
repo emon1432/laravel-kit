@@ -26,6 +26,7 @@
                     aria-label="{{ __('Toggle theme') }}"
                 >
                     <i class="icon-base ti tabler-sun icon-22px theme-icon-active text-heading"></i>
+                    <span class="d-none ms-2" id="nav-theme-text">{{ __('Toggle theme') }}</span>
                 </a>
                 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="nav-theme">
                     <li>

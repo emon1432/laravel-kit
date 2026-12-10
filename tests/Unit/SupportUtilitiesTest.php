@@ -137,6 +137,9 @@ PHP;
     expect($injector->registerRouteFileInBootstrap('routes/admin.php', 'admin', 'admin.', ['web', 'auth']))->toBeFalse();
 
     expect($injector->registerMiddlewareAliases([
+        'active' => '\App\Http\Middleware\EnsureUserIsActive::class',
+    ]))->toBeTrue();
+    expect($injector->registerMiddlewareAliases([
         'permission' => '\App\Http\Middleware\EnsurePermission::class',
     ]))->toBeTrue();
     expect($injector->registerMiddlewareAliases([
@@ -149,7 +152,9 @@ PHP;
     $bootstrap = $this->files->get($bootstrapDir.DIRECTORY_SEPARATOR.'app.php');
     expect($bootstrap)
         ->toContain("base_path('routes/admin.php')")
-        ->toContain("'permission' => \\App\\Http\\Middleware\\EnsurePermission::class");
+        ->toContain("'active' => \\App\\Http\\Middleware\\EnsureUserIsActive::class")
+        ->toContain("'permission' => \\App\\Http\\Middleware\\EnsurePermission::class")
+        ->and(substr_count($bootstrap, '$middleware->alias('))->toBe(1);
 });
 
 it('detects installed composer packages accurately', function (): void {

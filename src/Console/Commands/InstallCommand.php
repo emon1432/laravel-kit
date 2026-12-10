@@ -84,6 +84,15 @@ final class InstallCommand extends Command
                     'appslabke/lara-izitoast',
                 ]);
             });
+
+            if (class_exists('LaraIzitoast\\LaraIzitoastServiceProvider')) {
+                $this->components->task('Publishing lara-izitoast views & assets', function (): void {
+                    $this->callSilent('vendor:publish', [
+                        '--provider' => 'LaraIzitoast\\LaraIzitoastServiceProvider',
+                        '--force' => true,
+                    ]);
+                });
+            }
         }
 
         // Initialize shared support services
@@ -191,7 +200,7 @@ final class InstallCommand extends Command
             "Admin URL: /{$adminPrefix}/dashboard",
             "Admin Email: {$adminEmail}",
             'Installed Modules: '.implode(', ', array_values(array_unique($installedModules))),
-            'Next: Run `php artisan vendor:publish --tag=izitoast` (if needed) and `php artisan storage:link`.',
+            'Next: Run `php artisan vendor:publish --provider="LaraIzitoast\\LaraIzitoastServiceProvider" --force` and `php artisan storage:link`.',
         ]);
 
         return self::SUCCESS;
@@ -216,7 +225,7 @@ final class InstallCommand extends Command
             options: [
                 KitManifest::TIER_1 => 'Tier 1: Simple Website + Admin Panel (No registration, no RBAC)',
                 KitManifest::TIER_2 => 'Tier 2: Website + Customer + RBAC Admin (e.g. E-commerce)',
-                KitManifest::TIER_3 => 'Tier 3: Internal Management App + RBAC (No public website — e.g. HR, POS)',
+                KitManifest::TIER_3 => 'Tier 3: Admin Panel + RBAC (No public registration — e.g. News Portal, Blog, HR, POS)',
                 KitManifest::TIER_4 => 'Tier 4: Multi-Group + Polymorphic Scoped RBAC (e.g. Multi-vendor, SaaS)',
             ],
             default: KitManifest::TIER_2,

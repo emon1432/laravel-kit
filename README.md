@@ -56,7 +56,7 @@ php artisan kit:install \
 
 Post-install steps in your Laravel app:
 ```bash
-php artisan vendor:publish --provider="AppsLab\LaravelIziToast\IziToastServiceProvider" --force
+php artisan vendor:publish --provider="LaraIzitoast\LaraIzitoastServiceProvider" --force
 php artisan storage:link
 php artisan migrate
 php artisan db:seed --class=Database\\Seeders\\KitDatabaseSeeder

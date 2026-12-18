@@ -48,7 +48,25 @@
     },
     "scripts": {
         "test": "vendor/bin/pest",
-        "format": "vendor/bin/pint"
+        "format": "vendor/bin/pint",
+        "sandbox:init": [
+            "Composer\\Config::disableProcessTimeout",
+            "bash scripts/sandbox.sh init"
+        ],
+        "sandbox:reset": "bash scripts/sandbox.sh reset",
+        "sandbox:sync": "bash scripts/sandbox.sh sync",
+        "sandbox:watch": [
+            "Composer\\Config::disableProcessTimeout",
+            "bash scripts/sandbox.sh watch"
+        ],
+        "sandbox:serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "bash scripts/sandbox.sh serve"
+        ],
+        "sandbox:dev": [
+            "Composer\\Config::disableProcessTimeout",
+            "bash scripts/sandbox.sh dev"
+        ]
     },
     "config": {
         "allow-plugins": {

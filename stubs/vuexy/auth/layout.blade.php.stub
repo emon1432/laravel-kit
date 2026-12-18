@@ -1,3 +1,25 @@
+@php
+    $siteName = config('app.name');
+    $siteTagline = '';
+    $siteLogo = null;
+    $siteFavicon = null;
+
+    if (function_exists('setting')) {
+        try {
+            $siteName = (string) (setting('site_name', $siteName) ?: $siteName);
+            $siteTagline = (string) (setting('site_tagline', '') ?: '');
+            $siteLogo = setting('site_logo') ?: null;
+            $siteFavicon = setting('site_favicon') ?: null;
+        } catch (\Throwable) {
+            // Settings table may not be migrated yet during initial setup.
+        }
+    }
+
+    $authLayout = trim((string) config('fortify.auth_layout', 'basic'));
+    $faviconUrl = ! empty($siteFavicon)
+        ? asset('storage/'.$siteFavicon)
+        : asset('admin/img/favicon/favicon.ico');
+@endphp
 <!DOCTYPE html>
 <html
     lang="{{ str_replace('_', '-', app()->getLocale()) }}"
@@ -14,9 +36,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
     <meta name="robots" content="noindex, nofollow" />
 
-    <title>@yield('title', config('app.name'))</title>
+    <title>@yield('title', $siteName)</title>
 
-    <link rel="icon" type="image/x-icon" href="{{ asset('admin/img/favicon/favicon.ico') }}" />
+    <link rel="icon" type="image/x-icon" href="{{ $faviconUrl }}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet" />
@@ -32,13 +54,102 @@
     <script src="{{ asset('admin/js/config.js') }}"></script>
 </head>
 <body>
-    <div class="container-xxl">
-        <div class="authentication-wrapper authentication-basic container-p-y">
-            <div class="authentication-inner py-6">
-                @yield('content')
-            </div>
+    {{-- Floating Theme Switcher --}}
+    <div class="position-fixed top-0 end-0 p-4 z-3">
+        <div class="dropdown">
+            <button
+                type="button"
+                class="btn btn-icon btn-outline-secondary rounded-pill dropdown-toggle hide-arrow bg-body shadow-sm"
+                id="auth-theme-toggle"
+                data-bs-toggle="dropdown"
+                aria-expanded="false"
+                aria-label="{{ __('Toggle theme') }}"
+            >
+                <i class="icon-base ti tabler-sun icon-22px theme-icon-active text-heading"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="auth-theme-toggle">
+                <li>
+                    <button type="button" class="dropdown-item align-items-center active" data-bs-theme-value="light" aria-pressed="false">
+                        <span><i class="icon-base ti tabler-sun icon-22px me-3" data-icon="sun"></i>{{ __('Light') }}</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" class="dropdown-item align-items-center" data-bs-theme-value="dark" aria-pressed="true">
+                        <span><i class="icon-base ti tabler-moon-stars icon-22px me-3" data-icon="moon-stars"></i>{{ __('Dark') }}</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" class="dropdown-item align-items-center" data-bs-theme-value="system" aria-pressed="false">
+                        <span><i class="icon-base ti tabler-device-desktop-analytics icon-22px me-3" data-icon="device-desktop-analytics"></i>{{ __('System') }}</span>
+                    </button>
+                </li>
+            </ul>
         </div>
     </div>
+
+    @if ($authLayout === 'cover')
+        <div class="authentication-wrapper authentication-cover">
+            <div class="authentication-inner row m-0">
+                <div class="d-none d-xl-flex col-xl-7 p-0">
+                    <div class="auth-cover-bg d-flex flex-column justify-content-between p-12 bg-label-primary">
+                        <div>
+                            @include('admin.auth.partials.brand', ['brandWrapperClass' => 'justify-content-start mb-0'])
+                        </div>
+
+                        <div class="my-auto py-8">
+                            <div class="card border-0 shadow-sm bg-body bg-opacity-75" style="max-width: 520px;">
+                                <div class="card-body p-8">
+                                    <span class="badge bg-label-primary mb-4">{{ __('Workspace Access') }}</span>
+                                    <h3 class="mb-3">{{ $siteName }}</h3>
+                                    <p class="text-body-secondary mb-6">
+                                        {{ $siteTagline !== '' ? $siteTagline : __('Secure, modern administration portal.') }}
+                                    </p>
+                                    <ul class="list-unstyled mb-0 d-flex flex-column gap-3">
+                                        <li class="d-flex align-items-center gap-3">
+                                            <span class="badge badge-center rounded-pill bg-label-primary p-2">
+                                                <i class="icon-base ti tabler-shield-lock icon-sm"></i>
+                                            </span>
+                                            <span>{{ __('Protected session & role-based access control') }}</span>
+                                        </li>
+                                        <li class="d-flex align-items-center gap-3">
+                                            <span class="badge badge-center rounded-pill bg-label-success p-2">
+                                                <i class="icon-base ti tabler-bolt icon-sm"></i>
+                                            </span>
+                                            <span>{{ __('Fast, responsive dashboard experience') }}</span>
+                                        </li>
+                                        <li class="d-flex align-items-center gap-3">
+                                            <span class="badge badge-center rounded-pill bg-label-info p-2">
+                                                <i class="icon-base ti tabler-adjustments-horizontal icon-sm"></i>
+                                            </span>
+                                            <span>{{ __('Light, dark, and system theme preferences') }}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="text-body-secondary small">
+                            &copy; {{ date('Y') }} {{ $siteName }}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex col-12 col-xl-5 align-items-center authentication-bg p-sm-12 p-6">
+                    <div class="w-px-400 mx-auto mt-12 mt-5">
+                        @yield('content')
+                    </div>
+                </div>
+            </div>
+        </div>
+    @else
+        <div class="container-xxl">
+            <div class="authentication-wrapper authentication-basic container-p-y">
+                <div class="authentication-inner py-6">
+                    @yield('content')
+                </div>
+            </div>
+        </div>
+    @endif
 
     <script src="{{ asset('admin/vendor/libs/jquery/jquery.js') }}"></script>
     <script src="{{ asset('admin/vendor/libs/popper/popper.js') }}"></script>
@@ -49,24 +160,157 @@
     @includeIf('vendor.lara-izitoast.toast')
 
     <script>
-        document.addEventListener('click', function (event) {
-            const toggle = event.target.closest('.js-password-toggle');
-            if (!toggle) {
-                return;
+        (function () {
+            // 1. Accessible Password Toggle
+            document.addEventListener('click', function (event) {
+                const toggle = event.target.closest('.js-password-toggle');
+                if (!toggle) {
+                    return;
+                }
+                event.preventDefault();
+                const group = toggle.closest('.input-group');
+                const input = group ? group.querySelector('input') : null;
+                const icon = toggle.querySelector('i');
+                if (!input) {
+                    return;
+                }
+                const isPassword = input.type === 'password';
+                input.type = isPassword ? 'text' : 'password';
+                toggle.setAttribute('aria-pressed', String(isPassword));
+                if (icon) {
+                    icon.classList.toggle('tabler-eye-off', !isPassword);
+                    icon.classList.toggle('tabler-eye', isPassword);
+                }
+            });
+
+            // 2. Caps Lock Indicator
+            function updateCapsWarning(event) {
+                const input = event.target;
+                if (!input || !input.classList.contains('js-password-input')) {
+                    return;
+                }
+                const container = input.closest('.mb-6') || input.parentElement;
+                const warning = container ? container.querySelector('.js-caps-warning') : null;
+                if (!warning || typeof event.getModifierState !== 'function') {
+                    return;
+                }
+                warning.classList.toggle('d-none', !event.getModifierState('CapsLock'));
             }
-            const group = toggle.closest('.input-group');
-            const input = group ? group.querySelector('input') : null;
-            const icon = toggle.querySelector('i');
-            if (!input) {
-                return;
+
+            document.addEventListener('keydown', updateCapsWarning);
+            document.addEventListener('keyup', updateCapsWarning);
+            document.addEventListener('focusout', function (event) {
+                const input = event.target;
+                if (!input || !input.classList.contains('js-password-input')) {
+                    return;
+                }
+                const container = input.closest('.mb-6') || input.parentElement;
+                const warning = container ? container.querySelector('.js-caps-warning') : null;
+                if (warning) {
+                    warning.classList.add('d-none');
+                }
+            });
+
+            // 3. Password Strength Meter
+            const strengthLevels = [
+                { width: '0%', color: 'bg-danger', text: '' },
+                { width: '25%', color: 'bg-danger', text: @json(__('Weak')) },
+                { width: '50%', color: 'bg-warning', text: @json(__('Fair')) },
+                { width: '75%', color: 'bg-info', text: @json(__('Good')) },
+                { width: '100%', color: 'bg-success', text: @json(__('Strong')) }
+            ];
+
+            function computePasswordScore(value) {
+                if (!value) {
+                    return 0;
+                }
+                let score = 0;
+                if (value.length >= 8) score++;
+                if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score++;
+                if (/\d/.test(value)) score++;
+                if (/[^A-Za-z0-9]/.test(value)) score++;
+                return Math.max(1, score);
             }
-            const isPassword = input.type === 'password';
-            input.type = isPassword ? 'text' : 'password';
-            if (icon) {
-                icon.classList.toggle('tabler-eye-off', !isPassword);
-                icon.classList.toggle('tabler-eye', isPassword);
-            }
-        });
+
+            document.querySelectorAll('.js-password-strength').forEach(function (input) {
+                const container = input.closest('.mb-6') || input.parentElement;
+                const bar = container ? container.querySelector('.js-strength-bar') : null;
+                const label = container ? container.querySelector('.js-strength-label') : null;
+                const wrapper = container ? container.querySelector('.js-strength-wrapper') : null;
+
+                if (!bar || !label) {
+                    return;
+                }
+
+                input.addEventListener('input', function () {
+                    const score = computePasswordScore(input.value);
+                    const level = strengthLevels[score];
+
+                    if (wrapper) {
+                        wrapper.classList.toggle('d-none', input.value.length === 0);
+                    }
+
+                    bar.style.width = level.width;
+                    bar.classList.remove('bg-danger', 'bg-warning', 'bg-info', 'bg-success');
+                    bar.classList.add(level.color);
+                    label.textContent = level.text;
+                });
+            });
+
+            // 4. Live Password Confirmation Match
+            document.querySelectorAll('.js-password-confirm').forEach(function (confirmInput) {
+                const targetSelector = confirmInput.getAttribute('data-match-target');
+                const targetInput = targetSelector ? document.querySelector(targetSelector) : null;
+                const container = confirmInput.closest('.mb-6') || confirmInput.parentElement;
+                const indicator = container ? container.querySelector('.js-password-match') : null;
+
+                if (!targetInput || !indicator) {
+                    return;
+                }
+
+                function updateMatchState() {
+                    if (confirmInput.value.length === 0) {
+                        indicator.classList.add('d-none');
+                        indicator.textContent = '';
+                        indicator.classList.remove('text-success', 'text-danger');
+                        return;
+                    }
+
+                    const matches = confirmInput.value === targetInput.value;
+                    indicator.classList.remove('d-none', 'text-success', 'text-danger');
+                    indicator.classList.add(matches ? 'text-success' : 'text-danger');
+                    indicator.textContent = matches
+                        ? @json(__('Passwords match'))
+                        : @json(__('Passwords do not match'));
+                }
+
+                confirmInput.addEventListener('input', updateMatchState);
+                targetInput.addEventListener('input', updateMatchState);
+            });
+
+            // 5. Submit Button Loading State & Double-Submit Prevention
+            document.querySelectorAll('form.js-auth-form').forEach(function (form) {
+                form.addEventListener('submit', function (event) {
+                    if (form.dataset.submitting === 'true') {
+                        event.preventDefault();
+                        return;
+                    }
+
+                    if (!form.checkValidity()) {
+                        return;
+                    }
+
+                    form.dataset.submitting = 'true';
+                    const btn = form.querySelector('button[type="submit"]');
+                    if (btn) {
+                        const loadingText = btn.dataset.loadingText || btn.textContent.trim();
+                        btn.disabled = true;
+                        btn.innerHTML = '<span class="d-inline-flex align-items-center justify-content-center"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span><span></span></span>';
+                        btn.querySelector('span > span:last-child').textContent = loadingText;
+                    }
+                });
+            });
+        })();
     </script>
     @stack('scripts')
 </body>

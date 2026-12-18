@@ -11,6 +11,9 @@ return [
     'email' => 'email',
     'lowercase_usernames' => true,
     'home' => '/{{ADMIN_PREFIX}}/dashboard',
+    'redirects' => [
+        'register' => '/',
+    ],
     'prefix' => '',
     'domain' => null,
     'middleware' => ['web'],
@@ -19,6 +22,7 @@ return [
         'two-factor' => 'two-factor',
     ],
     'views' => true,
+    'auth_layout' => env('KIT_AUTH_LAYOUT', 'basic'),
     'features' => [
         {{FORTIFY_REGISTRATION_FEATURE}}
         Features::resetPasswords(),

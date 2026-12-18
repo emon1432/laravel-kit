@@ -26,3 +26,9 @@
 - **Status:** Accepted & Locked
 - **Decision:** Use pure Blade + Vuexy (Bootstrap 5 + Vanilla JS/jQuery) with `appslabke/lara-izitoast` for toast notifications and Vuexy SweetAlert2 for delete confirmations.
 - **Rationale:** Matches the curated Vuexy HTML Admin Template workflow and proven Laravel 13 setup without Livewire/Flux overhead.
+
+## ADR-005: Local Sandbox & `kit:sync` Live Preview Workflow
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:** Keep the package repo free of any embedded Laravel app (Rule #2), and provide an external sibling sandbox (`../laravel-kit-sandbox`) managed by `scripts/sandbox.sh` + Composer scripts (`sandbox:init`, `sandbox:reset`, `sandbox:dev`) combined with a pure-PHP `php artisan kit:sync` command supporting `--watch`, `--views-only`, and `--symlink-assets`.
+- **Rationale:** Eliminates the slow "push to Git -> create fresh Laravel app -> install" feedback loop while preserving zero runtime dependencies and pure PHP 8.3+ tooling (no Node/chokidar required). Full tier resets take ~2 seconds via a clean Git base snapshot in the sandbox, and stub/UI edits sync in milliseconds.

@@ -64,13 +64,16 @@ it('installs Tier 1 cleanly with zero RBAC tables or middleware', function (): v
 
         expect($tmp.'/app/Models/User.php')->toBeFile()
             ->and($tmp.'/config/fortify.php')->toBeFile()
+            ->and($tmp.'/app/Actions/Fortify/ResetUserPassword.php')->toBeFile()
             ->and($tmp.'/database/seeders/KitDatabaseSeeder.php')->toBeFile()
             ->and($tmp.'/config/permissions.php')->not->toBeFile()
             ->and($tmp.'/app/Models/Role.php')->not->toBeFile()
             ->and($tmp.'/app/Actions/Fortify/CreateNewUser.php')->not->toBeFile();
 
         $fortify = $files->get($tmp.'/config/fortify.php');
-        expect($fortify)->not->toContain('Features::registration()');
+        expect($fortify)
+            ->toContain("'auth_layout'")
+            ->not->toContain('Features::registration()');
 
         $providersFile = $files->get($tmp.'/bootstrap/providers.php');
         expect($providersFile)
@@ -94,6 +97,7 @@ it('installs Tier 2 with customer registration, admin middleware, and standard 2
         (new RbacInstaller($files, $publisher, $routes, $providers, $tmp))->install(['tier' => KitManifest::TIER_2]);
 
         expect($tmp.'/app/Actions/Fortify/CreateNewUser.php')->toBeFile()
+            ->and($tmp.'/app/Actions/Fortify/ResetUserPassword.php')->toBeFile()
             ->and($tmp.'/app/Http/Middleware/EnsureUserIsAdmin.php')->toBeFile()
             ->and($tmp.'/app/Models/Role.php')->toBeFile()
             ->and($tmp.'/app/Traits/HasRoles.php')->toBeFile()
@@ -106,6 +110,22 @@ it('installs Tier 2 with customer registration, admin middleware, and standard 2
         expect($bootstrap)
             ->toContain("'admin' => \\App\\Http\\Middleware\\EnsureUserIsAdmin::class")
             ->toContain("'permission' => \\App\\Http\\Middleware\\EnsurePermission::class");
+
+        $fortifyProvider = $files->get($tmp.'/app/Providers/FortifyServiceProvider.php');
+        expect($fortifyProvider)
+            ->toContain("Fortify::registerView(static fn () => view('admin.auth.register'))")
+            ->toContain('Fortify::createUsersUsing(\App\Actions\Fortify\CreateNewUser::class)')
+            ->toContain('Fortify::resetUserPasswordsUsing(\App\Actions\Fortify\ResetUserPassword::class)')
+            ->toContain('ValidationException::withMessages');
+
+        $createNewUser = $files->get($tmp.'/app/Actions/Fortify/CreateNewUser.php');
+        expect($createNewUser)->toContain("'terms' => ['accepted']");
+
+        $fortifyConfig = $files->get($tmp.'/config/fortify.php');
+        expect($fortifyConfig)
+            ->toContain('Features::registration()')
+            ->toContain("'auth_layout'")
+            ->toContain("'register' => '/'");
     } finally {
         $files->deleteDirectory($tmp);
     }

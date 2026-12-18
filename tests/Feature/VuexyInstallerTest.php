@@ -37,12 +37,29 @@ it('installs curated Vuexy assets, mastered Blade layouts, auth views, controlle
         ->and($this->tmpDir.'/resources/views/admin/layouts/includes/footer.blade.php')->toBeFile()
         ->and($this->tmpDir.'/resources/views/admin/layouts/includes/scripts.blade.php')->toBeFile();
 
-    // Auth & dashboard views
+    // Auth, dashboard & welcome views
     expect($this->tmpDir.'/resources/views/admin/auth/layout.blade.php')->toBeFile()
+        ->and($this->tmpDir.'/resources/views/admin/auth/partials/brand.blade.php')->toBeFile()
         ->and($this->tmpDir.'/resources/views/admin/auth/login.blade.php')->toBeFile()
+        ->and($this->tmpDir.'/resources/views/admin/auth/register.blade.php')->toBeFile()
         ->and($this->tmpDir.'/resources/views/admin/auth/forgot-password.blade.php')->toBeFile()
         ->and($this->tmpDir.'/resources/views/admin/auth/reset-password.blade.php')->toBeFile()
-        ->and($this->tmpDir.'/resources/views/admin/pages/dashboard.blade.php')->toBeFile();
+        ->and($this->tmpDir.'/resources/views/admin/pages/dashboard.blade.php')->toBeFile()
+        ->and($this->tmpDir.'/resources/views/welcome.blade.php')->toBeFile();
+
+    $welcome = $this->files->get($this->tmpDir.'/resources/views/welcome.blade.php');
+    expect($welcome)
+        ->toContain('welcome-hero')
+        ->toContain('data-bs-theme-value')
+        ->toContain("route('login')");
+
+    $authLayout = $this->files->get($this->tmpDir.'/resources/views/admin/auth/layout.blade.php');
+    expect($authLayout)
+        ->toContain('data-bs-theme-value')
+        ->toContain('js-auth-form')
+        ->toContain('js-password-strength')
+        ->toContain('js-caps-warning')
+        ->toContain('authentication-cover');
 
     // Controller & config
     expect($this->tmpDir.'/app/Http/Controllers/Admin/DashboardController.php')->toBeFile()

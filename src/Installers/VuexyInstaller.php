@@ -33,6 +33,19 @@ final class VuexyInstaller
         $this->publisher->publishDirectory('vuexy/auth', $viewsTarget.DIRECTORY_SEPARATOR.'auth', [], $overwrite);
         $this->publisher->publishDirectory('vuexy/pages', $viewsTarget.DIRECTORY_SEPARATOR.'pages', [], $overwrite);
 
+        // Publish welcome page (replaces Laravel's default welcome.blade.php on fresh installs)
+        $welcomePath = $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views'.DIRECTORY_SEPARATOR.'welcome.blade.php';
+        $overwriteWelcome = $overwrite
+            || ! $this->files->exists($welcomePath)
+            || str_contains((string) $this->files->get($welcomePath), 'laravel.com/docs');
+
+        $this->publisher->publish(
+            'vuexy/welcome.blade.php.stub',
+            $welcomePath,
+            [],
+            $overwriteWelcome,
+        );
+
         // 3. Publish Admin DashboardController
         $this->publisher->publish(
             'vuexy/controllers/DashboardController.php.stub',

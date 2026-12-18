@@ -7,6 +7,7 @@ namespace Emon1432\LaravelKit;
 use Emon1432\LaravelKit\Console\Commands\AddModuleCommand;
 use Emon1432\LaravelKit\Console\Commands\InstallCommand;
 use Emon1432\LaravelKit\Console\Commands\MakePortalCommand;
+use Emon1432\LaravelKit\Console\Commands\SyncCommand;
 use Illuminate\Support\ServiceProvider;
 
 final class LaravelKitServiceProvider extends ServiceProvider
@@ -35,6 +36,7 @@ final class LaravelKitServiceProvider extends ServiceProvider
             InstallCommand::class,
             AddModuleCommand::class,
             MakePortalCommand::class,
+            SyncCommand::class,
         ]);
     }
 }

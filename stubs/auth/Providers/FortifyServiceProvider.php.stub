@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Fortify;
 
@@ -25,8 +26,10 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         {{FORTIFY_CREATE_NEW_USER}}
+        Fortify::resetUserPasswordsUsing(\App\Actions\Fortify\ResetUserPassword::class);
 
         Fortify::loginView(static fn () => view('admin.auth.login'));
+        Fortify::registerView(static fn () => view('admin.auth.register'));
         Fortify::requestPasswordResetLinkView(static fn () => view('admin.auth.forgot-password'));
         Fortify::resetPasswordView(static fn (Request $request) => view('admin.auth.reset-password', ['request' => $request]));
 
@@ -40,7 +43,9 @@ class FortifyServiceProvider extends ServiceProvider
             }
 
             if (($user->status ?? 'active') !== 'active') {
-                return null;
+                throw ValidationException::withMessages([
+                    Fortify::username() => [__('Your account is currently inactive. Please contact an administrator.')],
+                ]);
             }
 
             return $user;

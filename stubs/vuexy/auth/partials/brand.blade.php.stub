@@ -1,0 +1,18 @@
+@php
+    $resolvedSiteName = $siteName ?? config('app.name');
+    $resolvedSiteLogo = $siteLogo ?? null;
+@endphp
+<div class="app-brand {{ $brandWrapperClass ?? 'justify-content-center mb-6' }}">
+    <a href="{{ url('/') }}" class="app-brand-link">
+        @if (! empty($resolvedSiteLogo))
+            <img src="{{ asset('storage/'.$resolvedSiteLogo) }}" alt="{{ $resolvedSiteName }}" style="max-height: 36px; width: auto;" />
+        @else
+            <span class="app-brand-logo demo">
+                <span class="text-primary">
+                    <i class="icon-base ti tabler-brand-laravel icon-lg"></i>
+                </span>
+            </span>
+        @endif
+        <span class="app-brand-text demo text-heading fw-bold ms-2">{{ $resolvedSiteName }}</span>
+    </a>
+</div>

@@ -84,7 +84,14 @@ final class FortifyInstaller
             $overwrite,
         );
 
-        // 4. CreateNewUser action (only for Tier 2 & Tier 4)
+        // 4. ResetUserPassword & CreateNewUser actions
+        $this->publisher->publish(
+            'auth/Actions/Fortify/ResetUserPassword.php.stub',
+            $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Actions'.DIRECTORY_SEPARATOR.'Fortify'.DIRECTORY_SEPARATOR.'ResetUserPassword.php',
+            [],
+            $overwrite,
+        );
+
         if ($hasPublicRegistration) {
             $extraAttrs = $tier === KitManifest::TIER_2
                 ? "'user_type' => 'customer',"

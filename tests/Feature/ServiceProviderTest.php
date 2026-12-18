@@ -10,5 +10,6 @@ it('registers all laravel-kit artisan commands', function (): void {
     expect($commands)
         ->toHaveKey('kit:install')
         ->toHaveKey('kit:add')
-        ->toHaveKey('kit:portal');
+        ->toHaveKey('kit:portal')
+        ->toHaveKey('kit:sync');
 });

@@ -76,6 +76,14 @@ php artisan kit:portal logistic
 ```
 Generates `routes/logistic.php`, `App\Http\Controllers\Logistic\DashboardController`, `resources/views/logistic/pages/dashboard.blade.php`, and wires `bootstrap/app.php` with `role.group:logistic`.
 
+### 4. Live Sync Stubs & Assets During Development (`kit:sync`)
+Re-syncs package `stubs/` and `assets/vuexy/` into an initialized Laravel app (reads `config/kit.php` automatically):
+```bash
+php artisan kit:sync                        # One-shot full stub sync
+php artisan kit:sync --views-only           # Fastest sync for Blade/UI tweaks
+php artisan kit:sync --watch --symlink-assets # Live auto-sync on save + symlinked Vuexy assets
+```
+
 ---
 
 ## Included Modules (v1.0)
@@ -86,6 +94,22 @@ Generates `routes/logistic.php`, `App\Http\Controllers\Logistic\DashboardControl
 - **System Settings (`settings`):** Key-Value `settings` table, cached `setting('site_name', 'Default')` helper, tabbed Vuexy UI.
 - **Contact Us (`contact-us`):** Rate-limited public submission (`POST /contact`) + Admin inquiry inbox.
 - **Activity Log (`activity-log`):** `activity_logs` table, `LogsActivity` model trait, Admin audit trail viewer.
+
+---
+
+## Local Sandbox & Instant UI Preview (Zero Git Push)
+
+Develop and preview UI/stub changes locally without pushing to Git or creating new projects:
+
+```bash
+composer sandbox:init                 # One-time setup: creates ../laravel-kit-sandbox (symlinked + SQLite)
+composer sandbox:dev                  # Starts http://127.0.0.1:8000 + live stub watcher together
+bash scripts/sandbox.sh reset tier-2  # Reset sandbox & reinstall any tier (tier-1..tier-4) in ~2s
+composer sandbox:sync                 # One-shot sync into sandbox
+```
+
+- **Login URL:** `http://127.0.0.1:8000/admin/login` (`admin@example.com` / `password`)
+- Static assets (`public/admin`) are symlinked directly to `assets/vuexy/` for instant CSS/JS edits.
 
 ---
 

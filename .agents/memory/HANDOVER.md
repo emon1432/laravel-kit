@@ -1,8 +1,8 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** Phase 6 Complete — v1.0 Ready & Released
-- **Last Updated:** 2026-12-10
+- **Active Phase:** v1.0 Released + Local Sandbox & Live Sync DX Complete
+- **Last Updated:** 2026-12-18
 
 ## Phase Checklist
 - [x] **Phase 0: Discovery, Architecture Blueprint & `.agents/` Setup**
@@ -41,3 +41,7 @@
   - Completed comprehensive `README.md` (GitHub VCS & local path installation, CLI reference, modules).
   - Verified `composer validate --strict`, `Laravel Pint`, and full `Pest` + `Orchestra Testbench` test suite (18 tests, 310 assertions, `php -l` syntax checks across all tiers).
   - Committed and pushed v1.0 to `https://github.com/emon1432/laravel-kit.git`.
+- [x] **DX Enhancement: Local Sandbox & Live Preview (`kit:sync` + `scripts/sandbox.sh`)**
+  - Added `SyncCommand` (`php artisan kit:sync` with `--watch`, `--views-only`, `--symlink-assets`, `--skip-assets`, `--interval`).
+  - Added `scripts/sandbox.sh` + Composer scripts (`sandbox:init`, `sandbox:reset`, `sandbox:sync`, `sandbox:watch`, `sandbox:serve`, `sandbox:dev`) managing an external sibling sandbox (`../laravel-kit-sandbox`) with Composer `path` symlink + SQLite + clean Git base snapshot (~2s tier reset).
+  - Verified with `SyncCommandTest` + `ServiceProviderTest` (21 tests, 325 assertions passing), `Laravel Pint`, and live sandbox boot (28 routes).

@@ -373,7 +373,7 @@ final class SyncCommand extends Command
         $this->components->info('Watching package stubs/ and assets/vuexy/ for changes... Press Ctrl+C to stop.');
         $snapshot = $this->snapshotDirectories($files, $watchDirs);
 
-        while (true) {
+        for (; ;) {
             usleep($intervalMs * 1000);
             clearstatcache();
 

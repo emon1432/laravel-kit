@@ -110,6 +110,8 @@ final class RouteInjector
 
     /**
      * Idempotently add a `then:` route registration closure to bootstrap/app.php `withRouting(...)`.
+     *
+     * @param  list<string>  $middleware
      */
     public function registerRouteFileInBootstrap(string $routeFileRelativePath, string $prefix, string $namePrefix, array $middleware = ['web']): bool
     {

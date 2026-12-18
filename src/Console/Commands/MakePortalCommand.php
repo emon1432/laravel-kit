@@ -38,7 +38,8 @@ final class MakePortalCommand extends Command
             return self::FAILURE;
         }
 
-        $name = (string) $this->argument('name');
+        $nameArg = $this->argument('name');
+        $name = is_string($nameArg) ? trim($nameArg) : '';
         $installer = new PortalInstaller(
             new StubPublisher($files),
             new RouteInjector($files, $basePath),

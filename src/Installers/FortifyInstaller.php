@@ -71,8 +71,8 @@ final class FortifyInstaller
         };
 
         $hasApi = $blueprint->hasApiChannel();
-        $hasEmailVerification = (bool) ($authFeatures['email_verification'] ?? false);
-        $hasTwoFactor = (bool) ($authFeatures['two_factor'] ?? false);
+        $hasEmailVerification = $authFeatures['email_verification'];
+        $hasTwoFactor = $authFeatures['two_factor'];
 
         $this->publisher->publish(
             'auth/Models/User.php.stub',
@@ -92,9 +92,9 @@ final class FortifyInstaller
         );
 
         // 3. Fortify config
-        $loginField = (string) ($authFeatures['login_field'] ?? 'email');
+        $loginField = $authFeatures['login_field'];
         $usernameField = $loginField === 'phone' ? 'phone' : 'email';
-        $authLayout = (string) ($authFeatures['auth_layout'] ?? 'basic');
+        $authLayout = $authFeatures['auth_layout'];
 
         $this->publisher->publish(
             'auth/config/fortify.php.stub',

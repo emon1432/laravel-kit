@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** v2.0 Phase 5 Complete (Enterprise Engineering Standards: Better Defaults, PHP 8.3 Enums, Generated Pest Tests, Quality/CI Pack, `AGENTS.md`) — Next: Phase 6 (Package Hardening, Docs & v2.0 Release)
+- **Active Phase:** v2.0 Complete (All 6 Phases Implemented & Verified — Ready for v2.0 Release)
 - **Last Updated:** 2026-12-18
 
 ## Phase Checklist
@@ -78,4 +78,8 @@
   - Added `EngineeringInstaller` (`src/Installers/EngineeringInstaller.php`) publishing `KitAppServiceProvider` (`Model::shouldBeStrict`, `Date::use(CarbonImmutable::class)`, `DB::prohibitDestructiveCommands`), PHP 8.3 Backed Enums (`UserStatus`, `ContactStatus`, `InvitationStatus`, `RegistrationMode`), `pint.json`, capability-aware `AGENTS.md`, and Pest Feature Tests (`tests/Feature/Kit/AuthTest.php`, `UserManagementTest.php`, `RbacTest.php`, `ApiAuthTest.php`).
   - Added Strict Quality & CI Pack (`phpstan.neon`, `rector.php`, `.github/workflows/ci.yml`, Composer scripts `lint`, `test:lint`, `test:types`) triggered via `--quality=strict` or `php artisan kit:add quality`, and integrated into `InstallCommand`, `AddModuleCommand`, and `SyncCommand`.
   - Verified with `Pest` (39 tests, 1750 assertions, including `php -l` syntax checks) & `Laravel Pint`.
-- [ ] **v2.0 Phase 6: Package Internal Hardening & v2.0 Release** — Package PHPStan + GitHub Actions CI, 6-tier sandbox smoke tests, docs & release.
+- [x] **v2.0 Phase 6: Package Internal Hardening & v2.0 Release Readiness**
+  - Installed `phpstan/phpstan` (`^2.4`, `--dev`), added `phpstan.neon` (Level 8 on `src/`), added `analyse` and `lint` scripts to `composer.json`, and created `.github/workflows/ci.yml` (PHP 8.3 & 8.4 matrix).
+  - Updated `scripts/sandbox.sh` for v2.0 (`tier-5` default, `laravel/sanctum`, `invitations`, `media`).
+  - Updated `README.md` and `docs/ARCHITECTURE.md` with the complete v2.0 Capability Matrix, 6 presets + `custom` mode, all CLI commands, and enterprise engineering standards.
+  - Verified full quality gate: `composer validate --strict` (valid), `composer lint` (`pint --test` passed), `composer analyse` (PHPStan Level 8: 0 errors across 32 files), and `composer test` (Pest: 39 passed, 1750 assertions).

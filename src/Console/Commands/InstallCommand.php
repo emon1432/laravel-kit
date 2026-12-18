@@ -484,7 +484,7 @@ final class InstallCommand extends Command
             ? ['settings', 'contact-us']
             : ['settings'];
 
-        if (($blueprint->scoping['invitations'] ?? false) === true || $blueprint->isInviteOnly()) {
+        if ($blueprint->scoping['invitations'] || $blueprint->isInviteOnly()) {
             $defaults[] = 'invitations';
         }
 

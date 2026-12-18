@@ -38,7 +38,8 @@ final class MakeCrudCommand extends Command
         }
 
         $blueprint = $manifest->blueprint();
-        $model = trim((string) $this->argument('model'));
+        $modelArg = $this->argument('model');
+        $model = is_string($modelArg) ? trim($modelArg) : '';
         if ($model === '') {
             $this->components->error('Model name cannot be empty.');
 
@@ -54,11 +55,12 @@ final class MakeCrudCommand extends Command
             $basePath,
         );
 
+        $fieldsOpt = $this->option('fields');
         $result = $generator->generate($model, $blueprint, [
-            'fields' => (string) ($this->option('fields') ?? ''),
+            'fields' => is_string($fieldsOpt) ? $fieldsOpt : '',
             'soft_deletes' => (bool) $this->option('soft-deletes'),
             'scoped' => (bool) $this->option('scoped'),
-            'overwrite' => (bool) $this->option('force') || true,
+            'overwrite' => true,
         ]);
 
         $this->components->info("CRUD module [{$result['model']}] generated successfully!");

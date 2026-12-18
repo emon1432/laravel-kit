@@ -83,3 +83,12 @@
   - Added `EngineeringInstaller` publishing `KitAppServiceProvider` (`Model::shouldBeStrict`, `Date::use(CarbonImmutable::class)`, `DB::prohibitDestructiveCommands`), PHP 8.3 Backed Enums (`UserStatus`, `ContactStatus`, `InvitationStatus`, `RegistrationMode`), `pint.json`, capability-aware `AGENTS.md`, and Pest Feature Tests (`tests/Feature/Kit/AuthTest.php`, `UserManagementTest.php`, plus conditional `RbacTest.php` and `ApiAuthTest.php`) for every installed project.
   - Balanced quality tooling into two profiles: `standard` (Better Defaults + Pint + Generated Tests + `AGENTS.md`) by default, and `strict` (`--quality=strict` or `php artisan kit:add quality`) adding `phpstan.neon`, `rector.php`, `.github/workflows/ci.yml`, and Composer quality scripts (`lint`, `test:lint`, `test:types`).
 - **Rationale:** Gives every scaffolded app production-safe Laravel defaults and verified baseline tests out of the box while letting teams opt into strict PHPStan/Rector/CI enforcement without slowing down rapid MVP delivery.
+
+## ADR-012: Phase 6 — Package PHPStan Level 8, GitHub Actions CI & v2.0 Completion
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:**
+  - Added `phpstan/phpstan` (`--dev`), `phpstan.neon` (`level: 8` on `src/`), and `.github/workflows/ci.yml` (PHP 8.3 & 8.4 matrix running `composer validate --strict`, `composer lint`, `composer analyse`, and `composer test`).
+  - Updated `scripts/sandbox.sh` to default to `tier-5`, require `laravel/sanctum` during `init`, and include v2.0 modules (`invitations`, `media`).
+  - Updated `README.md` and `docs/ARCHITECTURE.md` to document the complete v2.0 Capability Matrix, 6 presets + `custom` mode, all CLI commands (`kit:install`, `kit:add`, `kit:portal`, `kit:make-crud`, `kit:upgrade`, `kit:sync`), and engineering standards.
+- **Rationale:** Locks in strict type safety across the package itself and ensures every release is automatically verified across supported PHP versions.

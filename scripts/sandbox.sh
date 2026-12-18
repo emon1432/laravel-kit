@@ -25,7 +25,7 @@ ensure_sandbox_exists() {
 }
 
 cmd_init() {
-    local tier="${1:-tier-4}"
+    local tier="${1:-tier-5}"
     local prefix="${2:-admin}"
 
     if [[ -d "${SANDBOX_DIR}" && -f "${SANDBOX_DIR}/artisan" ]]; then
@@ -51,7 +51,7 @@ cmd_init() {
     # Link local emon1432/laravel-kit via Composer path repository (live symlink)
     info "Linking local package (${REPO_DIR}) via Composer path symlink..."
     composer config repositories.laravel-kit "{\"type\":\"path\",\"url\":\"${REPO_DIR}\",\"options\":{\"symlink\":true}}"
-    composer require laravel/fortify appslabke/lara-izitoast --no-interaction
+    composer require laravel/fortify laravel/sanctum appslabke/lara-izitoast --no-interaction
     composer require emon1432/laravel-kit:@dev --dev --no-interaction
 
     # Publish lara-izitoast assets & create storage link before base snapshot
@@ -70,7 +70,7 @@ cmd_init() {
 
 cmd_reset() {
     ensure_sandbox_exists
-    local tier="${1:-tier-4}"
+    local tier="${1:-tier-5}"
     local prefix="${2:-admin}"
     local start_ts
     start_ts="$(date +%s)"
@@ -86,7 +86,7 @@ cmd_reset() {
         --tier="${tier}" \
         --prefix="${prefix}" \
         --portals=admin,customer,seller \
-        --modules=settings,contact-us,activity-log,trash \
+        --modules=settings,contact-us,activity-log,trash,invitations,media \
         --admin-name="Super Admin" \
         --admin-email="admin@example.com" \
         --admin-password="password" \
@@ -158,8 +158,8 @@ cmd_help() {
 Usage: bash scripts/sandbox.sh <command> [args]
 
 Commands:
-  init  [tier] [prefix]   Create local sandbox beside this repo & install kit (default: tier-4, admin)
-  reset [tier] [prefix]   Reset sandbox to clean base & reinstall kit in ~2s (tier-1|tier-2|tier-3|tier-4)
+  init  [tier] [prefix]   Create local sandbox beside this repo & install kit (default: tier-5, admin)
+  reset [tier] [prefix]   Reset sandbox to clean base & reinstall kit in ~2s (tier-1..tier-6|custom)
   sync  [options]         One-shot sync of stubs/assets into sandbox (e.g. --views-only)
   watch [options]         Watch stubs/ & assets/ and auto-sync on save
   serve [port]            Start php artisan serve in sandbox (default port: 8000)

@@ -1,27 +1,30 @@
 # `emon1432/laravel-kit`
 
-Interactive `--dev` Laravel scaffolding package (PHP 8.3+, Laravel 12/13+) for **Vuexy Admin Panel**, **4-Tier Authentication & Custom Generic RBAC/Scoping**, and **reusable CRUD modules**.
+Interactive `--dev` Laravel scaffolding package (PHP 8.3+, Laravel 12/13+) for **Vuexy Admin Panel**, **6-Tier Capability-Driven Auth/RBAC/Scoping**, **Sanctum API**, **CRUD Generator**, and **Enterprise Engineering Standards**.
 
-> **Pure `--dev` Scaffolding:** All generated controllers, models, migrations, Blade views, and Vuexy assets live directly inside your Laravel application with **zero runtime dependency** on `emon1432/laravel-kit`.
+> **Pure `--dev` Scaffolding:** All generated controllers, models, migrations, Blade views, Enums, tests, and Vuexy assets live directly inside your Laravel application with **zero runtime dependency** on `emon1432/laravel-kit`.
 
 ---
 
-## Architecture Tiers
+## Architecture Presets & Capability Matrix
 
-| Tier | Best For | Auth & RBAC Included |
-| :--- | :--- | :--- |
-| **`tier-1`** | Simple Website + Admin Panel | Fortify login (no public registration), zero RBAC tables/middleware |
-| **`tier-2`** | E-commerce / Website + Customer + Admin | Public customer registration, `EnsureUserIsAdmin`, Standard 2-table RBAC (`roles`, `role_user`) |
-| **`tier-3`** | Internal Management App (HR, POS, School) | Login-only (no public registration), Standard 2-table RBAC |
-| **`tier-4`** | Multi-Vendor / Multi-Portal SaaS | `role_groups`, polymorphic scoped `roles` & `role_user`, `BelongsToScope`, dynamic portals (`kit:portal`) |
+Choose one of 6 curated presets or `custom` mode, and optionally override any capability axis (`rbac`, `registration`, `channels`, `auth_features`, `portals`, `scoping`, `quality_profile`):
+
+| Preset | Best For | RBAC Mode | Registration | Channels |
+| :--- | :--- | :--- | :--- | :--- |
+| **`tier-1`** | Simple Website + Admin Panel | `none` | `disabled` | `web` |
+| **`tier-2`** | E-commerce, Booking, LMS | `standard` (`roles`, `role_user`) | `open` | `web` |
+| **`tier-3`** | Internal App (HR, POS, News) | `standard` | `disabled` | `web` |
+| **`tier-4`** | Multi-Portal (Hospital, School, Job Portal) | `multi-group` (`HasGroupRoles`, no scoping) | `open` | `web` |
+| **`tier-5`** | Multi-Vendor / Multi-Branch ERP / Scoped SaaS | `scoped` (`HasScopedRoles`, `BelongsToScope`, `ScopeContext`) | `open` / `disabled` / `invite-only` | `web` *(+ `api`)* |
+| **`tier-6`** | Mobile / SPA API-First + Admin Panel | `standard` | `open` | `web` + `api` (Sanctum) |
+| **`custom`** | Tailored Architecture | Any | `disabled` / `open` / `approval` / `invite-only` | `web` / `api` |
 
 ---
 
 ## Installation
 
-### Option 1: From GitHub Repository (Recommended for Teams / Multiple Machines)
-Add the VCS repository to your target Laravel project's `composer.json`:
-
+### Option 1: From GitHub Repository (Recommended for Teams)
 ```bash
 composer config repositories.laravel-kit vcs https://github.com/emon1432/laravel-kit.git
 composer require emon1432/laravel-kit:dev-main --dev
@@ -29,93 +32,105 @@ composer require emon1432/laravel-kit:dev-main --dev
 
 ### Option 2: From Local Path (Instant Local Development)
 ```bash
-composer config repositories.laravel-kit path "D:/emonideas/projects/laravel-boilerplate"
+composer config repositories.laravel-kit path "/path/to/laravel-kit"
 composer require emon1432/laravel-kit:@dev --dev
 ```
 
 ---
 
-## Commands
+## CLI Commands
 
 ### 1. Full Interactive Setup (`kit:install`)
 ```bash
 php artisan kit:install
 ```
-Non-interactive example:
+Non-interactive example (Tier 5 Scoped SaaS + Strict Quality Pack):
 ```bash
 php artisan kit:install \
-  --tier=tier-4 \
+  --tier=tier-5 \
+  --rbac=scoped \
+  --registration=disabled \
+  --channels=web,api \
+  --quality=strict \
   --prefix=admin \
-  --portals=admin,customer,seller \
-  --modules=settings,contact-us,activity-log \
+  --portals=admin,branch \
+  --modules=settings,activity-log,invitations,media \
   --admin-name="Super Admin" \
   --admin-email="admin@example.com" \
   --admin-password="password" \
   --no-interaction
 ```
 
-Post-install steps in your Laravel app:
+Available auth hardening flags: `--login-field=email|phone|both`, `--auth-layout=basic|cover`, `--email-verification`, `--two-factor`.
+
+### 2. Add Modules & Capabilities On-Demand (`kit:add`)
+Reads `config/kit.php` (`KitBlueprint`) automatically:
 ```bash
-php artisan vendor:publish --provider="LaraIzitoast\LaraIzitoastServiceProvider" --force
-php artisan storage:link
-php artisan migrate
-php artisan db:seed --class=Database\\Seeders\\KitDatabaseSeeder
+php artisan kit:add settings       # Key-Value Settings + setting() helper
+php artisan kit:add contact-us     # Public form + Admin inquiry inbox
+php artisan kit:add activity-log   # Audit trail + MassPrunable + kit:activity-purge
+php artisan kit:add trash          # Cross-DB soft-delete restore & force-delete
+php artisan kit:add invitations    # Email invite links + scoped/role assignment
+php artisan kit:add media          # Media Library upload & DataTable manager
+php artisan kit:add account        # Customer /account self-service profile & password
+php artisan kit:add api-auth       # Sanctum /api/v1/auth/* endpoints + HasApiTokens
+php artisan kit:add quality        # Strict Quality & CI Pack (PHPStan, Rector, CI)
 ```
 
-### 2. Add Optional Modules On-Demand (`kit:add`)
-Automatically detects your project's installed tier from `config/kit.php`:
+### 3. Generate a Full Vuexy CRUD Module (`kit:make-crud`)
 ```bash
-php artisan kit:add settings
-php artisan kit:add contact-us
-php artisan kit:add activity-log
+php artisan kit:make-crud Product --fields="name:string,price:decimal,is_active:boolean,status:enum,description:text" --soft-deletes --scoped
+```
+Generates Migration, Model, Store/Update FormRequests, `final readonly SaveAction`, `ServerSideDatatable` Controller, Vuexy `index`/`form` Blade views, Routes, Menu item, Permissions, and a Pest Feature Test.
+
+### 4. Scaffold a New Role-Group Portal (`kit:portal`) *(Tier 4, Tier 5 & Custom)*
+```bash
+php artisan kit:portal doctor
+```
+Generates `routes/doctor.php`, `config/doctor-menu.php`, `App\Http\Controllers\Doctor\DashboardController`, `resources/views/doctor/pages/dashboard.blade.php`, and registers `role.group:doctor` in `bootstrap/app.php`.
+
+### 5. Upgrade Preset or Capabilities (`kit:upgrade`)
+```bash
+php artisan kit:upgrade --tier=tier-2 --channels=web,api
 ```
 
-### 3. Scaffold a New Tier 4 Portal (`kit:portal`)
+### 6. Live Sync Stubs & Assets (`kit:sync`)
 ```bash
-php artisan kit:portal logistic
-```
-Generates `routes/logistic.php`, `App\Http\Controllers\Logistic\DashboardController`, `resources/views/logistic/pages/dashboard.blade.php`, and wires `bootstrap/app.php` with `role.group:logistic`.
-
-### 4. Live Sync Stubs & Assets During Development (`kit:sync`)
-Re-syncs package `stubs/` and `assets/vuexy/` into an initialized Laravel app (reads `config/kit.php` automatically):
-```bash
-php artisan kit:sync                        # One-shot full stub sync
-php artisan kit:sync --views-only           # Fastest sync for Blade/UI tweaks
-php artisan kit:sync --watch --symlink-assets # Live auto-sync on save + symlinked Vuexy assets
+php artisan kit:sync                          # One-shot full stub sync
+php artisan kit:sync --views-only             # Fastest sync for Blade/UI tweaks
+php artisan kit:sync --watch --symlink-assets # Live auto-sync on save + symlinked assets
 ```
 
 ---
 
-## Included Modules (v1.0)
-- **Vuexy Admin Core:** Mastered Bootstrap 5 layouts (`app`, `head`, `sidebar`, `navbar`, `footer`, `scripts`), Auth views, `config/admin-menu.php`, `appslabke/lara-izitoast`, SweetAlert2 delete confirmation.
-- **Profile & Security:** Profile details, avatar upload, password update.
-- **Users CRUD:** Search/filter, status toggle, soft delete, tier-aware `user_type` & role assignment.
-- **Roles & Permissions CRUD (Tier 2–4):** Config-driven `config/permissions.php`, grouped permission checkbox matrix, system role protection, `Gate::before()` + caching.
-- **System Settings (`settings`):** Key-Value `settings` table, cached `setting('site_name', 'Default')` helper, tabbed Vuexy UI.
-- **Contact Us (`contact-us`):** Rate-limited public submission (`POST /contact`) + Admin inquiry inbox.
-- **Activity Log (`activity-log`):** `activity_logs` table, `LogsActivity` model trait, Admin audit trail viewer.
+## Enterprise Engineering Standards (Generated in Target Apps)
+- **Better Defaults (`App\Providers\KitAppServiceProvider`):** Enforces `Model::shouldBeStrict(! app()->isProduction())`, `Date::use(CarbonImmutable::class)`, and `DB::prohibitDestructiveCommands(app()->isProduction())`.
+- **PHP 8.3 Backed Enums (`App\Enums\`):** `UserStatus`, `ContactStatus`, `InvitationStatus`, `RegistrationMode`.
+- **User Lifecycle Operations:** Account Suspension (`suspended_at`, `suspension_reason` + automatic DB session & Sanctum token revocation) and User Impersonation with persistent Vuexy banner & audit log.
+- **Generated Pest Feature Tests (`tests/Feature/Kit/`):** `AuthTest`, `UserManagementTest`, plus conditional `RbacTest` and `ApiAuthTest`.
+- **Quality Profiles (`standard` vs `strict`):** Default `standard` ships `pint.json` + Better Defaults; `strict` adds `phpstan.neon`, `rector.php`, `.github/workflows/ci.yml`, and `lint` / `test:lint` / `test:types` Composer scripts.
+- **Auto-Generated `AGENTS.md`:** Summarizes the target app's active blueprint, RBAC rules, and Vuexy CRUD conventions.
 
 ---
 
 ## Local Sandbox & Instant UI Preview (Zero Git Push)
 
-Develop and preview UI/stub changes locally without pushing to Git or creating new projects:
-
 ```bash
 composer sandbox:init                 # One-time setup: creates ../laravel-kit-sandbox (symlinked + SQLite)
 composer sandbox:dev                  # Starts http://127.0.0.1:8000 + live stub watcher together
-bash scripts/sandbox.sh reset tier-2  # Reset sandbox & reinstall any tier (tier-1..tier-4) in ~2s
+bash scripts/sandbox.sh reset tier-5  # Reset sandbox & reinstall any tier (tier-1..tier-6) in ~2s
 composer sandbox:sync                 # One-shot sync into sandbox
 ```
 
 - **Login URL:** `http://127.0.0.1:8000/admin/login` (`admin@example.com` / `password`)
-- Static assets (`public/admin`) are symlinked directly to `assets/vuexy/` for instant CSS/JS edits.
 
 ---
 
-## Package Development & Testing
+## Package Development & QA
 
 ```bash
 composer test    # Run Pest + Orchestra Testbench suite
-composer format  # Format code with Laravel Pint
+composer analyse # Run PHPStan (Level 8) on src/
+composer lint    # Check formatting with Laravel Pint (--test)
+composer format  # Fix formatting with Laravel Pint
 ```

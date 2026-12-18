@@ -34,11 +34,9 @@ final class RbacInstaller
     public function install(array $options, bool $overwrite = true): void
     {
         $base = $this->basePath ?? base_path();
-        $blueprint = isset($options['blueprint']) && $options['blueprint'] instanceof KitBlueprint
-            ? $options['blueprint']
-            : KitBlueprint::fromPreset((string) ($options['tier'] ?? KitBlueprint::PRESET_TIER_1));
+        $blueprint = $options['blueprint'] ?? KitBlueprint::fromPreset((string) ($options['tier'] ?? KitBlueprint::PRESET_TIER_1));
 
-        if (isset($options['portals']) && is_array($options['portals'])) {
+        if (isset($options['portals'])) {
             $blueprint = $blueprint->withOverrides(['portals' => $options['portals']]);
         }
 

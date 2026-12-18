@@ -1,9 +1,27 @@
 # `emon1432/laravel-kit` — Architecture & Implementation Blueprint
 
 > **Package:** `emon1432/laravel-kit`
+> **Version:** `v2.0` *(Capability-Driven Core)*
 > **Repository:** `https://github.com/emon1432/laravel-kit`
 > **Mode:** Pure Scaffolding (`--dev` Composer Package — zero runtime lock-in in generated apps)
-> **Target Stack:** PHP 8.3+, Laravel 12/13+, Laravel Fortify, Blade + Vuexy (Bootstrap 5 + Vanilla JS/jQuery), `appslabke/lara-izitoast`
+> **Target Stack:** PHP 8.3+, Laravel 12/13+, Laravel Fortify, Laravel Sanctum (optional API), Blade + Vuexy (Bootstrap 5 + Vanilla JS/jQuery), `appslabke/lara-izitoast`
+
+---
+
+## 0. v2.0 Architecture Summary (Capability-Driven Evolution)
+
+v2.0 evolves the original 4 hardcoded tiers into an immutable **`KitBlueprint` Capability Matrix** stored in `config/kit.php` (`KitManifest`), while maintaining 100% backward compatibility with v1.0 manifests:
+
+- **6 Curated Presets + `custom` Mode:**
+  - `tier-1`: Simple Website + Admin Panel (`rbac: none`, `registration: disabled`)
+  - `tier-2`: Website + Customer + RBAC Admin (`rbac: standard`, `registration: open`, `user_type`)
+  - `tier-3`: Internal App + RBAC (`rbac: standard`, `registration: disabled`)
+  - `tier-4`: Multi-Portal / Multi-Group (`rbac: multi-group` via `HasGroupRoles`, per-portal `config/{portal}-menu.php`, no polymorphic scoping)
+  - `tier-5`: Multi-Tenant / Scoped SaaS (`rbac: scoped` via `HasScopedRoles`, `BelongsToScope`, `ScopeContext` Workspace Switcher, `ResolveActiveScope`)
+  - `tier-6`: API-First + Admin Panel (`channels: ['web', 'api']`, Sanctum `/api/v1/auth/*` + RBAC-mapped token abilities)
+- **Auth Hardening & User Lifecycle Ops:** Login via `email` / `phone` / `both`, `basic` or `cover` auth layout, `open` / `approval` (`status: pending`) / `invite-only` / `disabled` registration, optional Email Verification & 2FA, User Suspension (revokes active DB sessions & Sanctum tokens), and User Impersonation (persistent banner + `ActivityLog` audit).
+- **Productivity Generators & Modules:** `kit:make-crud`, `kit:upgrade`, `invitations`, `media`, `account` (`/account`), Global Announcement Banner, and `MassPrunable` + `kit:activity-purge`.
+- **Enterprise Engineering Standards (`EngineeringInstaller`):** `KitAppServiceProvider` (`Model::shouldBeStrict`, `Date::use(CarbonImmutable::class)`, `DB::prohibitDestructiveCommands`), PHP 8.3 Backed Enums (`App\Enums\*`), Generated Pest Tests (`tests/Feature/Kit/*`), `Standard` vs `Strict` Quality/CI Pack (`pint.json`, `phpstan.neon`, `rector.php`, `.github/workflows/ci.yml`), and target-app `AGENTS.md`.
 
 ---
 

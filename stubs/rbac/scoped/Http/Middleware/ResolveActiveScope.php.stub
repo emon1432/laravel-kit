@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Middleware;
+
+use App\Support\ScopeContext;
+use Closure;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\View;
+use Symfony\Component\HttpFoundation\Response;
+
+class ResolveActiveScope
+{
+    public function __construct(
+        private readonly ScopeContext $scopeContext,
+    ) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            return $next($request);
+        }
+
+        $resolver = (string) config('kit.capabilities.scoping.resolver', 'session');
+        $availableScopes = $this->scopeContext->availableFor($user);
+
+        if ($resolver === 'prefix') {
+            $routeScope = $request->route('scope');
+            if ($routeScope instanceof Model && method_exists($user, 'hasScopeAccess') && $user->hasScopeAccess($routeScope)) {
+                $this->scopeContext->set($routeScope);
+            }
+        }
+
+        if (! $this->scopeContext->hasActiveScope() && $availableScopes !== []) {
+            $first = $availableScopes[0];
+            $this->scopeContext->setRaw($first['scope_type'], $first['scope_id']);
+        }
+
+        $activeScope = null;
+        if ($this->scopeContext->hasActiveScope()) {
+            $activeType = $this->scopeContext->type();
+            $activeId = $this->scopeContext->id();
+
+            foreach ($availableScopes as $entry) {
+                if ($entry['scope_type'] === $activeType && $entry['scope_id'] === $activeId) {
+                    $activeScope = $entry;
+                    break;
+                }
+            }
+
+            if ($activeScope === null && $activeType !== null && $activeId !== null) {
+                $activeScope = [
+                    'scope_type' => $activeType,
+                    'scope_id' => $activeId,
+                    'label' => class_basename($activeType).' #'.$activeId,
+                ];
+            }
+        }
+
+        $activeModel = $this->scopeContext->model();
+        if ($activeModel !== null) {
+            $request->attributes->set('active_scope', $activeModel);
+        }
+
+        View::share('activeScope', $activeScope);
+        View::share('availableScopes', $availableScopes);
+
+        return $next($request);
+    }
+}

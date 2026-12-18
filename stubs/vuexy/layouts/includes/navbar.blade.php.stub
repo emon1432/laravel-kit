@@ -25,6 +25,43 @@
         </div>
 
         <ul class="navbar-nav flex-row align-items-center ms-md-auto">
+            {{-- Active Scope / Workspace Switcher (Tier 5 Scoped RBAC) --}}
+            @if (\Illuminate\Support\Facades\Route::has('admin.scope.switch') && ! empty($availableScopes))
+                <li class="nav-item dropdown me-2 me-xl-1">
+                    <a
+                        class="nav-link dropdown-toggle btn btn-sm btn-label-primary d-flex align-items-center gap-1 px-3"
+                        href="javascript:void(0);"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                    >
+                        <i class="icon-base ti tabler-building-store icon-18px"></i>
+                        <span class="d-none d-sm-inline">{{ $activeScope['label'] ?? __('Select Workspace') }}</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><h6 class="dropdown-header">{{ __('Switch Workspace') }}</h6></li>
+                        @foreach ($availableScopes as $scopeOption)
+                            @php
+                                $isCurrentScope = ($activeScope['scope_type'] ?? null) === $scopeOption['scope_type']
+                                    && (int) ($activeScope['scope_id'] ?? 0) === (int) $scopeOption['scope_id'];
+                            @endphp
+                            <li>
+                                <form method="POST" action="{{ route('admin.scope.switch') }}">
+                                    @csrf
+                                    <input type="hidden" name="scope_type" value="{{ $scopeOption['scope_type'] }}" />
+                                    <input type="hidden" name="scope_id" value="{{ $scopeOption['scope_id'] }}" />
+                                    <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {{ $isCurrentScope ? 'active' : '' }}">
+                                        <span>{{ $scopeOption['label'] }}</span>
+                                        @if ($isCurrentScope)
+                                            <i class="icon-base ti tabler-check icon-16px ms-2"></i>
+                                        @endif
+                                    </button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                </li>
+            @endif
+
             {{-- Quick Clear Cache Button --}}
             @if (\Illuminate\Support\Facades\Route::has('admin.clear-cache'))
                 <li class="nav-item me-2 me-xl-0">
@@ -80,7 +117,8 @@
                         : asset('admin/img/avatars/default.png');
 
                     $roleSubtitle = $authUser->email;
-                    if (config('kit.tier') !== 'tier-1' && method_exists($authUser, 'roles')) {
+                    $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+                    if ($rbacMode !== 'none' && method_exists($authUser, 'roles')) {
                         try {
                             $primaryRole = $authUser->relationLoaded('roles')
                                 ? $authUser->roles->first()

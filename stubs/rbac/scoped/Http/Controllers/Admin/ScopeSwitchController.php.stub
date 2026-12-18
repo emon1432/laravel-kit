@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Support\ScopeContext;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+class ScopeSwitchController extends Controller
+{
+    public function __invoke(Request $request, ScopeContext $scopeContext): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403, __('Unauthorized action.'));
+        }
+
+        $validated = $request->validate([
+            'scope_type' => ['required', 'string', 'max:150'],
+            'scope_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $scopeType = (string) $validated['scope_type'];
+        $scopeId = (int) $validated['scope_id'];
+
+        $isSuperAdmin = method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin();
+        $hasAccess = $isSuperAdmin;
+
+        if (! $hasAccess) {
+            foreach ($scopeContext->availableFor($user) as $entry) {
+                if ($entry['scope_type'] === $scopeType && $entry['scope_id'] === $scopeId) {
+                    $hasAccess = true;
+                    break;
+                }
+            }
+        }
+
+        if (! $hasAccess) {
+            abort(403, __('You do not have access to this workspace.'));
+        }
+
+        $scopeContext->setRaw($scopeType, $scopeId);
+
+        $message = __('Workspace switched successfully.');
+        if (function_exists('notify')) {
+            notify()->success($message, __('Success'));
+        } else {
+            session()->flash('status', $message);
+        }
+
+        return back();
+    }
+}

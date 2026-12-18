@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Session;
+
+class ScopeContext
+{
+    public const SESSION_TYPE_KEY = 'kit.active_scope_type';
+
+    public const SESSION_ID_KEY = 'kit.active_scope_id';
+
+    private ?Model $resolvedModel = null;
+
+    private bool $modelLoaded = false;
+
+    public function set(Model $scope): void
+    {
+        $this->setRaw($scope->getMorphClass(), (int) $scope->getKey());
+        $this->resolvedModel = $scope;
+        $this->modelLoaded = true;
+    }
+
+    public function setRaw(string $scopeType, int $scopeId): void
+    {
+        Session::put(self::SESSION_TYPE_KEY, $scopeType);
+        Session::put(self::SESSION_ID_KEY, $scopeId);
+        $this->resolvedModel = null;
+        $this->modelLoaded = false;
+    }
+
+    public function clear(): void
+    {
+        Session::forget([self::SESSION_TYPE_KEY, self::SESSION_ID_KEY]);
+        $this->resolvedModel = null;
+        $this->modelLoaded = false;
+    }
+
+    public function type(): ?string
+    {
+        $type = Session::get(self::SESSION_TYPE_KEY);
+
+        return is_string($type) && $type !== '' ? $type : null;
+    }
+
+    public function id(): ?int
+    {
+        $id = Session::get(self::SESSION_ID_KEY);
+
+        return is_numeric($id) && (int) $id > 0 ? (int) $id : null;
+    }
+
+    public function hasActiveScope(): bool
+    {
+        return $this->type() !== null && $this->id() !== null;
+    }
+
+    public function model(): ?Model
+    {
+        if ($this->modelLoaded) {
+            return $this->resolvedModel;
+        }
+
+        $this->modelLoaded = true;
+        $type = $this->type();
+        $id = $this->id();
+
+        if ($type === null || $id === null) {
+            return null;
+        }
+
+        $class = Relation::getMorphedModel($type) ?? $type;
+
+        if (! class_exists($class) || ! is_subclass_of($class, Model::class)) {
+            return null;
+        }
+
+        /** @var Model|null $found */
+        $found = $class::query()->find($id);
+        $this->resolvedModel = $found;
+
+        return $this->resolvedModel;
+    }
+
+    /**
+     * @return list<array{scope_type: string, scope_id: int, label: string}>
+     */
+    public function availableFor(User $user): array
+    {
+        if (! method_exists($user, 'cachedScopedRoles')) {
+            return [];
+        }
+
+        $seen = [];
+        $scopes = [];
+
+        foreach ($user->cachedScopedRoles() as $entry) {
+            $scopeType = $entry['scope_type'] ?? null;
+            $scopeId = $entry['scope_id'] ?? null;
+
+            if (! is_string($scopeType) || $scopeType === '' || ! is_int($scopeId) || $scopeId <= 0) {
+                continue;
+            }
+
+            $key = $scopeType.':'.$scopeId;
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+
+            $label = $this->resolveScopeLabel($scopeType, $scopeId);
+
+            $scopes[] = [
+                'scope_type' => $scopeType,
+                'scope_id' => $scopeId,
+                'label' => $label,
+            ];
+        }
+
+        return $scopes;
+    }
+
+    private function resolveScopeLabel(string $scopeType, int $scopeId): string
+    {
+        $class = Relation::getMorphedModel($scopeType) ?? $scopeType;
+        $fallback = class_basename($class).' #'.$scopeId;
+
+        if (! class_exists($class) || ! is_subclass_of($class, Model::class)) {
+            return $fallback;
+        }
+
+        /** @var Model|null $instance */
+        $instance = $class::query()->find($scopeId);
+        if ($instance === null) {
+            return $fallback;
+        }
+
+        foreach (['name', 'title', 'label', 'slug'] as $attribute) {
+            $value = $instance->getAttribute($attribute);
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return $fallback;
+    }
+}

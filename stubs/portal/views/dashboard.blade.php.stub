@@ -1,5 +1,9 @@
 @extends('admin.layouts.app')
 
+@section('portal_menu_config', '{{PORTAL_SLUG}}-menu')
+@section('portal_brand_title', '{{PORTAL_TITLE}}')
+@section('portal_dashboard_route', '{{PORTAL_SLUG}}.dashboard')
+
 @section('title', __('{{PORTAL_TITLE}} Dashboard').' - '.config('app.name'))
 @section('page_title', __('{{PORTAL_TITLE}} Dashboard'))
 

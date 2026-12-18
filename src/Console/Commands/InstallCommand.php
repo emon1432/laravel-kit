@@ -7,6 +7,7 @@ namespace Emon1432\LaravelKit\Console\Commands;
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
 use Emon1432\LaravelKit\Installers\FortifyInstaller;
+use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
 use Emon1432\LaravelKit\Installers\PortalInstaller;
 use Emon1432\LaravelKit\Installers\ProfileModuleInstaller;
 use Emon1432\LaravelKit\Installers\RbacInstaller;
@@ -43,7 +44,7 @@ final class InstallCommand extends Command
         {--channels= : Override auth channels (comma-separated: web,api)}
         {--quality= : Engineering quality profile (standard, strict)}
         {--prefix= : Admin URL prefix (default: admin)}
-        {--modules= : Comma-separated optional modules (settings,contact-us,activity-log,trash)}
+        {--modules= : Comma-separated optional modules (settings,contact-us,activity-log,trash,invitations)}
         {--portals= : Comma-separated role groups/portals (e.g. admin,customer,seller)}
         {--admin-name= : Default Super Admin name}
         {--admin-email= : Default Super Admin email}
@@ -172,10 +173,13 @@ final class InstallCommand extends Command
                 'trash' => $this->components->task('Installing Trash module', function () use ($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath, $blueprint): void {
                     (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true);
                 }),
+                'invitations' => $this->components->task('Installing Invitations module', function () use ($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath, $blueprint): void {
+                    (new InvitationModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true);
+                }),
                 default => null,
             };
 
-            if (in_array($module, ['settings', 'contact-us', 'activity-log', 'trash'], true)) {
+            if (in_array($module, ['settings', 'contact-us', 'activity-log', 'trash', 'invitations'], true)) {
                 $installedModules[] = $module;
             }
         }
@@ -427,6 +431,10 @@ final class InstallCommand extends Command
             ? ['settings', 'contact-us']
             : ['settings'];
 
+        if (($blueprint->scoping['invitations'] ?? false) === true || $blueprint->isInviteOnly()) {
+            $defaults[] = 'invitations';
+        }
+
         /** @var list<string> */
         return multiselect(
             label: 'Select optional modules to install',
@@ -435,8 +443,9 @@ final class InstallCommand extends Command
                 'contact-us' => 'Contact Us (Public submission + Admin inquiry inbox)',
                 'activity-log' => 'Activity Log (Audit trail + LogsActivity trait)',
                 'trash' => 'Trash (Restore or permanently delete soft-deleted records)',
+                'invitations' => 'Invitations (Email invite links + scoped/role assignment)',
             ],
-            default: $defaults,
+            default: array_values(array_unique($defaults)),
         );
     }
 

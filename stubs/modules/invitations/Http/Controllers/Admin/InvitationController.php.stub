@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Actions\Invitations\CreateInvitationAction;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreInvitationRequest;
+use App\Models\Invitation;
+{{INVITATION_ROLE_IMPORT}}
+use App\Notifications\UserInvitationNotification;
+use App\Support\Datatable\ServerSideDatatable;
+use App\View\Components\Actions;
+use App\View\Components\StatusBadge;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+use Throwable;
+
+class InvitationController extends Controller
+{
+    public function index(Request $request): View|JsonResponse
+    {
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
+
+        return view('admin.pages.invitations.index', [
+            {{INVITATION_ROLES_VIEW_DATA}}
+        ]);
+    }
+
+    public function store(StoreInvitationRequest $request, CreateInvitationAction $action): RedirectResponse|JsonResponse
+    {
+        $action->execute($request->validated(), $request->user());
+
+        $message = __('Invitation sent successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.invitations.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.invitations.index');
+    }
+
+    public function resend(Request $request, Invitation $invitation): RedirectResponse|JsonResponse
+    {
+        if ($invitation->isAccepted()) {
+            $message = __('This invitation has already been accepted.');
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['status' => 422, 'message' => $message], 422);
+            }
+
+            notify()->error($message, __('Error'));
+
+            return back();
+        }
+
+        $invitation->update([
+            'token' => Str::random(64),
+            'expires_at' => now()->addDays(7),
+        ]);
+
+        try {
+            Notification::route('mail', $invitation->email)
+                ->notify(new UserInvitationNotification($invitation));
+        } catch (Throwable $e) {
+            Log::warning('Failed to resend invitation notification.', [
+                'invitation_id' => $invitation->id,
+                'email' => $invitation->email,
+                'exception' => $e->getMessage(),
+            ]);
+        }
+
+        $message = __('Invitation resent successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.invitations.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.invitations.index');
+    }
+
+    public function destroy(Request $request, Invitation $invitation): RedirectResponse|JsonResponse
+    {
+        $invitation->delete();
+
+        $message = __('Invitation deleted successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.invitations.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.invitations.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+        $hasNoRbac = $rbacMode === 'none';
+
+        return ServerSideDatatable::make(
+            $request,
+            Invitation::query(),
+            [
+                'with' => {{INVITATION_WITH_RELATIONS}},
+                'searchable' => ['email'],
+                'orderable' => [
+                    0 => 'email',
+                    3 => 'expires_at',
+                ],
+                'defaultOrder' => [
+                    'column' => 'id',
+                    'dir' => 'desc',
+                ],
+            ],
+            function (Invitation $invitation) use ($request, $hasNoRbac): array {
+                $canCreate = $hasNoRbac || ($request->user()?->can('invitations.create') ?? false);
+                $canDelete = $hasNoRbac || ($request->user()?->can('invitations.delete') ?? false);
+
+                $status = $invitation->statusLabel();
+                $badgeStatus = match ($status) {
+                    'accepted' => 'active',
+                    'expired' => 'inactive',
+                    default => 'pending',
+                };
+
+                {{INVITATION_ROLE_CELL}}
+
+                $inviterName = $invitation->inviter?->name ?? __('System');
+
+                $customButtons = [];
+                if ($canCreate && ! $invitation->isAccepted()) {
+                    $customButtons['resend'] = [
+                        'label' => __('Resend'),
+                        'icon' => 'mail-forward',
+                        'class' => 'ajax-record-action',
+                        'data' => [
+                            'confirm-title' => __('Resend Invitation?'),
+                            'confirm-text' => __('A new invitation link will be emailed to :email.', ['email' => $invitation->email]),
+                            'confirm-button' => __('Yes, resend'),
+                        ],
+                        'form' => [
+                            'action' => route('admin.invitations.resend', $invitation->id),
+                            'method' => 'POST',
+                        ],
+                    ];
+                }
+
+                return [
+                    'email_cell' => '<div><span class="fw-medium">'.e($invitation->email).'</span><br><small class="text-body-secondary">'.__('By :name', ['name' => $inviterName]).'</small></div>',
+                    'role_cell' => $roleHtml,
+                    'status_badge' => (new StatusBadge($badgeStatus))->render()->render(),
+                    'expires_cell' => '<span class="text-body-secondary small">'.e($invitation->expires_at->format('M d, Y H:i')).'</span>',
+                    'actions' => (new Actions([
+                        'model' => $invitation,
+                        'resource' => 'admin.invitations',
+                        'permission_prefix' => 'invitations',
+                        'buttons' => [
+                            'basic' => [
+                                'view' => false,
+                                'edit' => false,
+                                'delete' => $canDelete,
+                            ],
+                            'custom' => $customButtons,
+                        ],
+                    ]))->render()->render(),
+                ];
+            }
+        );
+    }
+}

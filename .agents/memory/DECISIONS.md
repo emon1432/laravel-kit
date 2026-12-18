@@ -47,3 +47,12 @@
 - **Status:** Accepted
 - **Decision:** Evolve the rigid 4-tier string architecture into an immutable `KitBlueprint` capability matrix (`rbac`, `registration`, `channels`, `auth_features`, `portals`, `scoping`, `quality_profile`) with 6 named presets (`tier-1`..`tier-6`) plus `custom` mode, stored in `config/kit.php` under `capabilities` while preserving 100% backward compatibility with v1.0 manifests and CLI flags.
 - **Rationale:** Decouples orthogonal architectural decisions (e.g., allows Tier 5 Scoped Multi-Branch ERP with `registration: disabled` and no `customer` portal, separates Tier 4 Multi-Portal without scoping from Tier 5 Scoped SaaS, and enables Sanctum API channels on any tier) without duplicating installer logic. Also lays the foundation for v2.0 Phases 2–6 (Portal upgrades, Scope Switcher, Invitations, Sanctum API, Impersonation/Suspension, `kit:make-crud`, Better Defaults, Generated Pest Tests, and Quality/CI Pack).
+
+## ADR-008: Phase 2 — `multi-group` vs `scoped` RBAC Split, Portal Menus, `ScopeContext` & Invitations
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:**
+  - Split role-group RBAC into two distinct engines: `stubs/rbac/multi-group/` (`HasGroupRoles`, `role_groups`, `roles`, `role_user` without polymorphic scope columns) for Tier 4 Multi-Portal apps, and `stubs/rbac/scoped/` (`HasScopedRoles`, `BelongsToScope`, `EnsureScopeAccess`, `ScopeContext`, `ResolveActiveScope`, `ScopeSwitchController`) for Tier 5 Scoped SaaS apps.
+  - Upgraded `PortalInstaller` and Vuexy `sidebar`/`navbar` layout stubs to support per-portal menu configs (`config/{portal}-menu.php`) and portal brand titles via Blade `@section` overrides.
+  - Added an optional `invitations` module (`Invitation`, `UserInvitationNotification`, `CreateInvitationAction`, `AcceptInvitationAction`, `InvitationController`, `InvitationAcceptController`) supporting standard, multi-group, and scoped role assignments.
+- **Rationale:** Keeps Multi-Portal apps (Hospital, School, Job Portal) free of polymorphic tenant-scoping complexity while giving Scoped SaaS / Multi-Branch apps a complete session/prefix workspace switcher and team invitation workflow out of the box.

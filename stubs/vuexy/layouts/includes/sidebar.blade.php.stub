@@ -1,8 +1,13 @@
 @php
-    $rawMenuItems = config('admin-menu', []);
-    $isTierOne = config('kit.tier') === 'tier-1';
-    $canAccess = static function (?string $permission) use ($isTierOne): bool {
-        if ($permission === null || $permission === '' || $isTierOne) {
+    $menuConfigKey = trim($__env->yieldContent('portal_menu_config', 'admin-menu')) ?: 'admin-menu';
+    $rawMenuItems = config($menuConfigKey, []);
+    $portalBrandTitle = trim($__env->yieldContent('portal_brand_title', ''));
+    $portalDashboardRoute = trim($__env->yieldContent('portal_dashboard_route', 'admin.dashboard')) ?: 'admin.dashboard';
+
+    $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+    $hasNoRbac = $rbacMode === 'none';
+    $canAccess = static function (?string $permission) use ($hasNoRbac): bool {
+        if ($permission === null || $permission === '' || $hasNoRbac) {
             return true;
         }
 
@@ -19,6 +24,10 @@
             // Settings table may not be migrated yet.
         }
     }
+    $brandDisplayName = $portalBrandTitle !== '' ? $portalBrandTitle : $siteName;
+    $brandDashboardUrl = \Illuminate\Support\Facades\Route::has($portalDashboardRoute)
+        ? route($portalDashboardRoute)
+        : '#';
 
     // Filter visible items first, then stably sort by 'order' when present
     $indexedItems = [];
@@ -92,17 +101,17 @@
 
 <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
     <div class="app-brand demo">
-        <a href="{{ route('admin.dashboard') }}" class="app-brand-link">
+        <a href="{{ $brandDashboardUrl }}" class="app-brand-link">
             <span class="app-brand-logo demo">
                 @if (! empty($siteLogo))
-                    <img src="{{ asset('storage/'.$siteLogo) }}" alt="{{ $siteName }}" class="logo" style="max-height: 36px; width: auto; object-fit: contain;" />
+                    <img src="{{ asset('storage/'.$siteLogo) }}" alt="{{ $brandDisplayName }}" class="logo" style="max-height: 36px; width: auto; object-fit: contain;" />
                 @else
                     <span class="text-primary">
                         <i class="icon-base ti tabler-brand-laravel icon-lg"></i>
                     </span>
                 @endif
             </span>
-            <span class="app-brand-text demo menu-text fw-bold ms-2">{{ $siteName }}</span>
+            <span class="app-brand-text demo menu-text fw-bold ms-2">{{ $brandDisplayName }}</span>
         </a>
 
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">

@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Invitations;
+
+use App\Models\Invitation;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+final readonly class AcceptInvitationAction
+{
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public function execute(Invitation $invitation, array $data): User
+    {
+        return DB::transaction(static function () use ($invitation, $data): User {
+            $user = User::query()->create([
+                'name' => trim((string) $data['name']),
+                'email' => $invitation->email,
+                'password' => Hash::make((string) $data['password']),
+                'status' => 'active',
+                'email_verified_at' => now(),
+            ]);
+
+            {{INVITATION_ASSIGN_ROLE}}
+
+            $invitation->update([
+                'accepted_at' => now(),
+            ]);
+
+            return $user;
+        });
+    }
+}

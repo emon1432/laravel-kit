@@ -1,0 +1,105 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Invitations'))
+@section('page_title', __('Invitations'))
+
+@section('content')
+    @php
+        $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+        $hasNoRbac = $rbacMode === 'none';
+        $canCreate = $hasNoRbac || (auth()->user()?->can('invitations.create') ?? false);
+        $canAnyAction = $hasNoRbac
+            || (auth()->user()?->can('invitations.create') ?? false)
+            || (auth()->user()?->can('invitations.delete') ?? false);
+    @endphp
+
+    <div class="row g-6">
+        @if ($canCreate)
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header border-bottom">
+                        <h5 class="card-title mb-0">{{ __('Send Invitation') }}</h5>
+                        <small class="text-body-secondary">{{ __('Invite a new user via email link') }}</small>
+                    </div>
+                    <div class="card-body pt-4">
+                        <form method="POST" action="{{ route('admin.invitations.store') }}" class="common-form">
+                            @csrf
+
+                            <div class="mb-4">
+                                <label for="invite-email" class="form-label">{{ __('Email Address') }}</label>
+                                <input
+                                    type="email"
+                                    id="invite-email"
+                                    name="email"
+                                    class="form-control"
+                                    placeholder="user@example.com"
+                                    required
+                                />
+                            </div>
+
+                            @if (! $hasNoRbac && $roles->isNotEmpty())
+                                <div class="mb-4">
+                                    <label for="invite-role" class="form-label">{{ __('Assign Role') }}</label>
+                                    <select id="invite-role" name="role_id" class="form-select select2">
+                                        <option value="">{{ __('Default / None') }}</option>
+                                        @foreach ($roles as $role)
+                                            <option value="{{ $role->id }}">{{ $role->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endif
+
+                            @if (! empty($activeScope))
+                                <input type="hidden" name="scope_type" value="{{ $activeScope['scope_type'] }}" />
+                                <input type="hidden" name="scope_id" value="{{ $activeScope['scope_id'] }}" />
+                                <div class="alert alert-info py-2 px-3 small mb-4">
+                                    <i class="icon-base ti tabler-building-store me-1"></i>
+                                    {{ __('Scoped to: :label', ['label' => $activeScope['label']]) }}
+                                </div>
+                            @endif
+
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="icon-base ti tabler-send me-1"></i>{{ __('Send Invite') }}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        <div class="{{ $canCreate ? 'col-lg-8' : 'col-12' }}">
+            <div class="card">
+                <div class="card-header border-bottom">
+                    <h5 class="card-title mb-0">{{ __('Sent Invitations') }}</h5>
+                    <small class="text-body-secondary">{{ __('Track pending, accepted, and expired user invitations') }}</small>
+                </div>
+
+                <div class="card-datatable table-responsive">
+                    <table
+                        class="common-datatable table d-table"
+                        data-url="{{ route('admin.invitations.index') }}"
+                        data-columns='[
+                            { "data": "email_cell" },
+                            { "data": "role_cell", "orderable": false, "searchable": false },
+                            { "data": "status_badge", "orderable": false, "searchable": false },
+                            { "data": "expires_cell" }
+                            @if ($canAnyAction) , { "data": "actions", "orderable": false, "searchable": false } @endif
+                        ]'
+                    >
+                        <thead class="border-top">
+                            <tr>
+                                <th>{{ __('Email') }}</th>
+                                <th>{{ __('Role / Scope') }}</th>
+                                <th>{{ __('Status') }}</th>
+                                <th>{{ __('Expires At') }}</th>
+                                @if ($canAnyAction)
+                                    <th class="text-end">{{ __('Actions') }}</th>
+                                @endif
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

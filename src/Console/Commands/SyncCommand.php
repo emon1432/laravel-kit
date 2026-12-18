@@ -7,6 +7,7 @@ namespace Emon1432\LaravelKit\Console\Commands;
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
 use Emon1432\LaravelKit\Installers\FortifyInstaller;
+use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
 use Emon1432\LaravelKit\Installers\PortalInstaller;
 use Emon1432\LaravelKit\Installers\ProfileModuleInstaller;
 use Emon1432\LaravelKit\Installers\RbacInstaller;
@@ -132,6 +133,7 @@ final class SyncCommand extends Command
             'contact-us' => 'modules/contact-us/views',
             'activity-log' => 'modules/activity-log/views',
             'trash' => 'modules/trash/views',
+            'invitations' => 'modules/invitations/views',
         ];
 
         foreach ($modules as $module) {
@@ -275,6 +277,11 @@ final class SyncCommand extends Command
 
         if (in_array('trash', $modules, true)) {
             (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
+                ->install($blueprint, true);
+        }
+
+        if (in_array('invitations', $modules, true)) {
+            (new InvitationModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
                 ->install($blueprint, true);
         }
 

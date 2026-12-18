@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notifications;
+
+use App\Models\Invitation;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+
+class UserInvitationNotification extends Notification
+{
+    public function __construct(
+        public readonly Invitation $invitation,
+    ) {}
+
+    /**
+     * @return list<string>
+     */
+    public function via(object $notifiable): array
+    {
+        return ['mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $acceptUrl = route('invitations.accept', $this->invitation->token);
+        $appName = (string) config('app.name', 'Laravel');
+
+        return (new MailMessage)
+            ->subject(__('You have been invited to join :app', ['app' => $appName]))
+            ->greeting(__('Hello!'))
+            ->line(__('You have been invited to join :app.', ['app' => $appName]))
+            ->action(__('Accept Invitation'), $acceptUrl)
+            ->line(__('This invitation expires on :date.', [
+                'date' => $this->invitation->expires_at->format('M d, Y H:i'),
+            ]));
+    }
+}

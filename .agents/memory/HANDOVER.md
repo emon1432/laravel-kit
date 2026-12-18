@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** v2.0 Phase 1 Complete (`KitBlueprint` Capability Matrix & 6-Tier Presets) — Next: Phase 2 (Multi-Portal vs Scoped Split, Scope Switcher, Invitations)
+- **Active Phase:** v2.0 Phase 2 Complete (Multi-Portal vs Scoped RBAC Split, Portal Menus, Scope Switcher, Invitation System) — Next: Phase 3 (Auth Hardening, Sanctum API Layer & User Lifecycle Ops)
 - **Last Updated:** 2026-12-18
 
 ## Phase Checklist
@@ -58,7 +58,11 @@
   - Upgraded `InstallCommand` with 6-tier presets, `custom` mode, interactive capability customization, and CLI flags (`--rbac`, `--registration`, `--channels`, `--quality`).
   - Fixed Tier 4/5 rigidity: Scoped/Multi-Group apps can now disable public registration and omit `customer` cleanly.
   - Verified with `Pest` (26 tests, 516 assertions) & `Laravel Pint`.
-- [ ] **v2.0 Phase 2: Multi-Portal (Tier 4) & Production Scoped SaaS (Tier 5)** — RBAC split (`multi-group` vs `scoped`), upgraded `PortalInstaller` (portal menus/branding), `ScopeContext` + Workspace Switcher, Invitation System.
+- [x] **v2.0 Phase 2: Multi-Portal (Tier 4) & Production Scoped SaaS (Tier 5)**
+  - Split RBAC engines cleanly: `stubs/rbac/multi-group/` (`HasGroupRoles`, `role_groups`, `roles`, `role_user` without polymorphic scope columns) for Tier 4 Multi-Portal, and `stubs/rbac/scoped/` (`HasScopedRoles`, `BelongsToScope`, `EnsureScopeAccess`, `ScopeContext`, `ResolveActiveScope`, `ScopeSwitchController`) for Tier 5 Scoped SaaS.
+  - Upgraded `PortalInstaller` + Vuexy `sidebar`/`navbar` layout stubs to publish and render per-portal menu configs (`config/{portal}-menu.php`), portal brand titles via Blade `@section` overrides, and a conditional Workspace Switcher dropdown.
+  - Added full `invitations` module (`stubs/modules/invitations/`, `InvitationModuleInstaller`, `Invitation`, `UserInvitationNotification`, `CreateInvitationAction`, `AcceptInvitationAction`, `InvitationController`, `InvitationAcceptController`, Vuexy `index` + `accept-invitation` views) wired into `kit:install`, `kit:add`, and `kit:sync`.
+  - Verified with `Pest` (30 tests, 879 assertions, including `php -l` syntax checks across all tiers/modules) & `Laravel Pint`.
 - [ ] **v2.0 Phase 3: Auth Hardening, Sanctum API Layer & User Lifecycle Ops** — Sanctum `/api/v1/auth/*`, Approval/Invite-Only registration, Email Verification, 2FA, User Impersonation, Suspension + Session/Token Revoke.
 - [ ] **v2.0 Phase 4: Productivity Generators & Modules** — `kit:make-crud`, Media Library, Customer `/account`, Global Announcement Bar, Activity Purge, `kit:upgrade`.
 - [ ] **v2.0 Phase 5: Enterprise Engineering Standards** — Better Defaults (`shouldBeStrict`, `CarbonImmutable`, `prohibitDestructiveCommands`), PHP 8.3 Enums, Generated Pest Feature Tests, Quality/CI Pack (`Standard` vs `Strict`), Auto-Generated `AGENTS.md`.

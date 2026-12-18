@@ -44,6 +44,13 @@ final class PortalInstaller
         );
 
         $this->publisher->publish(
+            'portal/config/portal-menu.php.stub',
+            $base.DIRECTORY_SEPARATOR.'config'.DIRECTORY_SEPARATOR."{$slug}-menu.php",
+            $replacements,
+            $overwrite,
+        );
+
+        $this->publisher->publish(
             'portal/views/dashboard.blade.php.stub',
             $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views'.DIRECTORY_SEPARATOR.$slug.DIRECTORY_SEPARATOR.'pages'.DIRECTORY_SEPARATOR.'dashboard.blade.php',
             $replacements,

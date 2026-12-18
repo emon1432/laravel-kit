@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('invitations', function (Blueprint $table): void {
+            $table->id();
+            $table->string('email', 191)->index();
+            $table->string('token', 64)->unique();
+            $table->unsignedBigInteger('role_id')->nullable()->index();
+            $table->string('scope_type', 150)->nullable();
+            $table->unsignedBigInteger('scope_id')->nullable();
+            $table->foreignId('invited_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('expires_at');
+            $table->timestamp('accepted_at')->nullable();
+            $table->timestamps();
+
+            $table->index(['scope_type', 'scope_id'], 'invitations_scope_index');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('invitations');
+    }
+};

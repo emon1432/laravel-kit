@@ -52,7 +52,12 @@ final class FortifyInstaller
                 '',
                 '',
             ],
-            $usesRoleGroups => [
+            $blueprint->rbacMode() === KitBlueprint::RBAC_MULTI_GROUP => [
+                'use App\Traits\HasGroupRoles;',
+                'use HasGroupRoles;',
+                '',
+            ],
+            $blueprint->isScoped() => [
                 'use App\Traits\HasScopedRoles;',
                 'use HasScopedRoles;',
                 '',
@@ -100,9 +105,11 @@ final class FortifyInstaller
                 : '// No extra attributes.';
 
             $defaultGroup = $blueprint->defaultRegistrationRoleGroup();
-            $postCreate = $defaultGroup !== null
-                ? "\$user->assignRole('{$defaultGroup}', null, '{$defaultGroup}');"
-                : '// No default role assignment needed.';
+            $postCreate = match (true) {
+                $defaultGroup === null => '// No default role assignment needed.',
+                $blueprint->isScoped() => "\$user->assignRole('{$defaultGroup}', null, '{$defaultGroup}');",
+                default => "\$user->assignRole('{$defaultGroup}', '{$defaultGroup}');",
+            };
 
             $this->publisher->publish(
                 'auth/Actions/Fortify/CreateNewUser.php.stub',

@@ -70,13 +70,11 @@ final class RbacInstaller
             false,
         );
 
-        if ($blueprint->usesRoleGroups()) {
-            $this->installScopedRbac($base, $adminName, $adminEmail, $adminPassword, $blueprint->portals(), $overwrite);
-
-            return;
-        }
-
-        $this->installStandardRbac($base, $blueprint, $adminName, $adminEmail, $adminPassword, $overwrite);
+        match ($blueprint->rbacMode()) {
+            KitBlueprint::RBAC_MULTI_GROUP => $this->installMultiGroupRbac($base, $adminName, $adminEmail, $adminPassword, $blueprint->portals(), $overwrite),
+            KitBlueprint::RBAC_SCOPED => $this->installScopedRbac($base, $adminName, $adminEmail, $adminPassword, $blueprint->portals(), $overwrite),
+            default => $this->installStandardRbac($base, $blueprint, $adminName, $adminEmail, $adminPassword, $overwrite),
+        };
     }
 
     private function installStandardRbac(
@@ -118,6 +116,32 @@ final class RbacInstaller
     /**
      * @param  list<string>  $portals
      */
+    private function installMultiGroupRbac(
+        string $base,
+        string $adminName,
+        string $adminEmail,
+        string $adminPassword,
+        array $portals,
+        bool $overwrite,
+    ): void {
+        $this->publisher->publishDirectory('rbac/multi-group/migrations', $base.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations', [], $overwrite);
+        $this->publisher->publishDirectory('rbac/multi-group/Models', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Models', [], $overwrite);
+        $this->publisher->publishDirectory('rbac/multi-group/Traits', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Traits', [], $overwrite);
+        $this->publisher->publishDirectory('rbac/multi-group/Http/Middleware', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Middleware', [], $overwrite);
+        $this->publisher->publishDirectory('rbac/multi-group/Providers', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Providers', [], $overwrite);
+
+        $this->publishGroupSeeder('rbac/multi-group/Seeders/KitDatabaseSeeder.php.stub', $base, $adminName, $adminEmail, $adminPassword, $portals, $overwrite);
+
+        $this->routeInjector->registerMiddlewareAliases([
+            'role.group' => '\App\Http\Middleware\EnsureRoleGroup::class',
+            'permission' => '\App\Http\Middleware\EnsurePermission::class',
+        ]);
+        $this->providerInjector->register('App\Providers\RbacServiceProvider::class');
+    }
+
+    /**
+     * @param  list<string>  $portals
+     */
     private function installScopedRbac(
         string $base,
         string $adminName,
@@ -129,9 +153,39 @@ final class RbacInstaller
         $this->publisher->publishDirectory('rbac/scoped/migrations', $base.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations', [], $overwrite);
         $this->publisher->publishDirectory('rbac/scoped/Models', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Models', [], $overwrite);
         $this->publisher->publishDirectory('rbac/scoped/Traits', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Traits', [], $overwrite);
+        $this->publisher->publishDirectory('rbac/scoped/Support', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Support', [], $overwrite);
         $this->publisher->publishDirectory('rbac/scoped/Http/Middleware', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Middleware', [], $overwrite);
+        $this->publisher->publishDirectory('rbac/scoped/Http/Controllers', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers', [], $overwrite);
         $this->publisher->publishDirectory('rbac/scoped/Providers', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Providers', [], $overwrite);
 
+        $this->publishGroupSeeder('rbac/scoped/Seeders/KitDatabaseSeeder.php.stub', $base, $adminName, $adminEmail, $adminPassword, $portals, $overwrite);
+
+        $this->routeInjector->registerMiddlewareAliases([
+            'role.group' => '\App\Http\Middleware\EnsureRoleGroup::class',
+            'permission' => '\App\Http\Middleware\EnsurePermission::class',
+            'scope.access' => '\App\Http\Middleware\EnsureScopeAccess::class',
+            'scope.resolve' => '\App\Http\Middleware\ResolveActiveScope::class',
+        ]);
+        $this->routeInjector->injectIntoRouteFile(
+            'routes/admin.php',
+            'scope-switch',
+            "Route::post('/scope/switch', \\App\\Http\\Controllers\\Admin\\ScopeSwitchController::class)->name('scope.switch');",
+        );
+        $this->providerInjector->register('App\Providers\RbacServiceProvider::class');
+    }
+
+    /**
+     * @param  list<string>  $portals
+     */
+    private function publishGroupSeeder(
+        string $stubPath,
+        string $base,
+        string $adminName,
+        string $adminEmail,
+        string $adminPassword,
+        array $portals,
+        bool $overwrite,
+    ): void {
         $normalizedPortals = array_values(array_unique(array_merge(['admin'], $portals)));
         $groupLines = [];
 
@@ -146,7 +200,7 @@ final class RbacInstaller
         }
 
         $this->publisher->publish(
-            'rbac/scoped/Seeders/KitDatabaseSeeder.php.stub',
+            $stubPath,
             $base.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'seeders'.DIRECTORY_SEPARATOR.'KitDatabaseSeeder.php',
             [
                 'ADMIN_NAME' => addslashes($adminName),
@@ -156,13 +210,6 @@ final class RbacInstaller
             ],
             $overwrite,
         );
-
-        $this->routeInjector->registerMiddlewareAliases([
-            'role.group' => '\App\Http\Middleware\EnsureRoleGroup::class',
-            'permission' => '\App\Http\Middleware\EnsurePermission::class',
-            'scope.access' => '\App\Http\Middleware\EnsureScopeAccess::class',
-        ]);
-        $this->providerInjector->register('App\Providers\RbacServiceProvider::class');
     }
 
     public function files(): Filesystem

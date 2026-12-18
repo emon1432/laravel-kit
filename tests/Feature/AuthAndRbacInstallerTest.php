@@ -152,7 +152,7 @@ it('installs Tier 3 internal app without public registration and with standard R
     }
 });
 
-it('installs Tier 4 with role_groups, polymorphic scoped roles, BelongsToScope, and all middlewares', function (): void {
+it('installs Tier 4 with multi-group RBAC (HasGroupRoles, role_groups) without polymorphic scoping', function (): void {
     $files = new Filesystem;
     $tmp = makeSkeletonApp($files);
 
@@ -170,16 +170,69 @@ it('installs Tier 4 with role_groups, polymorphic scoped roles, BelongsToScope, 
         expect($tmp.'/app/Models/RoleGroup.php')->toBeFile()
             ->and($tmp.'/app/Models/Role.php')->toBeFile()
             ->and($tmp.'/app/Models/RoleUser.php')->toBeFile()
-            ->and($tmp.'/app/Traits/HasScopedRoles.php')->toBeFile()
-            ->and($tmp.'/app/Traits/BelongsToScope.php')->toBeFile()
+            ->and($tmp.'/app/Traits/HasGroupRoles.php')->toBeFile()
             ->and($tmp.'/app/Http/Middleware/EnsureRoleGroup.php')->toBeFile()
             ->and($tmp.'/app/Http/Middleware/EnsurePermission.php')->toBeFile()
-            ->and($tmp.'/app/Http/Middleware/EnsureScopeAccess.php')->toBeFile();
+            ->and($tmp.'/app/Traits/HasScopedRoles.php')->not->toBeFile()
+            ->and($tmp.'/app/Traits/BelongsToScope.php')->not->toBeFile()
+            ->and($tmp.'/app/Http/Middleware/EnsureScopeAccess.php')->not->toBeFile()
+            ->and($tmp.'/app/Support/ScopeContext.php')->not->toBeFile();
 
         $seeder = $files->get($tmp.'/database/seeders/KitDatabaseSeeder.php');
         expect($seeder)
             ->toContain("'slug' => 'seller'")
             ->toContain("'slug' => 'logistic'");
+
+        // Verify every generated PHP file has valid PHP syntax
+        foreach ($files->allFiles($tmp) as $file) {
+            if ($file->getExtension() === 'php') {
+                $output = [];
+                $code = 0;
+                exec('php -l '.escapeshellarg($file->getPathname()).' 2>&1', $output, $code);
+                expect($code)->toBe(0, 'Syntax error in '.$file->getPathname().': '.implode("\n", $output));
+            }
+        }
+    } finally {
+        $files->deleteDirectory($tmp);
+    }
+});
+
+it('installs Tier 5 with role_groups, polymorphic scoped roles, BelongsToScope, ScopeContext, and all middlewares', function (): void {
+    $files = new Filesystem;
+    $tmp = makeSkeletonApp($files);
+
+    try {
+        $publisher = new StubPublisher($files);
+        $routes = new RouteInjector($files, $tmp);
+        $providers = new ProviderInjector($files, $tmp);
+
+        (new FortifyInstaller($files, $publisher, $routes, $providers, $tmp))->install(KitManifest::TIER_5, 'admin');
+        (new RbacInstaller($files, $publisher, $routes, $providers, $tmp))->install([
+            'tier' => KitManifest::TIER_5,
+            'portals' => ['admin', 'customer', 'seller', 'logistic'],
+        ]);
+
+        expect($tmp.'/app/Models/RoleGroup.php')->toBeFile()
+            ->and($tmp.'/app/Models/Role.php')->toBeFile()
+            ->and($tmp.'/app/Models/RoleUser.php')->toBeFile()
+            ->and($tmp.'/app/Traits/HasScopedRoles.php')->toBeFile()
+            ->and($tmp.'/app/Traits/BelongsToScope.php')->toBeFile()
+            ->and($tmp.'/app/Support/ScopeContext.php')->toBeFile()
+            ->and($tmp.'/app/Http/Middleware/EnsureRoleGroup.php')->toBeFile()
+            ->and($tmp.'/app/Http/Middleware/EnsurePermission.php')->toBeFile()
+            ->and($tmp.'/app/Http/Middleware/EnsureScopeAccess.php')->toBeFile()
+            ->and($tmp.'/app/Http/Middleware/ResolveActiveScope.php')->toBeFile()
+            ->and($tmp.'/app/Http/Controllers/Admin/ScopeSwitchController.php')->toBeFile();
+
+        $seeder = $files->get($tmp.'/database/seeders/KitDatabaseSeeder.php');
+        expect($seeder)
+            ->toContain("'slug' => 'seller'")
+            ->toContain("'slug' => 'logistic'");
+
+        $bootstrap = $files->get($tmp.'/bootstrap/app.php');
+        expect($bootstrap)
+            ->toContain("'scope.access' => \\App\\Http\\Middleware\\EnsureScopeAccess::class")
+            ->toContain("'scope.resolve' => \\App\\Http\\Middleware\\ResolveActiveScope::class");
 
         // Verify every generated PHP file has valid PHP syntax
         foreach ($files->allFiles($tmp) as $file) {

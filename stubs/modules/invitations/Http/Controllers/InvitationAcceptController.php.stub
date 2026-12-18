@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Actions\Invitations\AcceptInvitationAction;
+use App\Http\Requests\AcceptInvitationRequest;
+use App\Models\Invitation;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
+
+class InvitationAcceptController extends Controller
+{
+    public function show(string $token): View
+    {
+        $invitation = Invitation::query()->where('token', $token)->firstOrFail();
+
+        if ($invitation->isAccepted()) {
+            abort(410, __('This invitation has already been accepted.'));
+        }
+
+        if ($invitation->isExpired()) {
+            abort(410, __('This invitation link has expired.'));
+        }
+
+        return view('admin.auth.accept-invitation', [
+            'invitation' => $invitation,
+        ]);
+    }
+
+    public function accept(
+        AcceptInvitationRequest $request,
+        string $token,
+        AcceptInvitationAction $action,
+    ): RedirectResponse {
+        $invitation = Invitation::query()->where('token', $token)->firstOrFail();
+
+        if (! $invitation->isPending()) {
+            abort(410, __('This invitation is no longer valid.'));
+        }
+
+        $user = $action->execute($invitation, $request->validated());
+
+        Auth::login($user);
+
+        if (method_exists($user, 'primaryPortalPrefix')) {
+            $portalPrefix = $user->primaryPortalPrefix();
+            if ($portalPrefix !== null && $portalPrefix !== '') {
+                return redirect('/'.trim($portalPrefix, '/').'/dashboard');
+            }
+        }
+
+        $adminPrefix = trim((string) config('kit.admin_prefix', 'admin'), '/');
+
+        return redirect('/'.$adminPrefix.'/dashboard');
+    }
+}

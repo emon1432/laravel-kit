@@ -6,6 +6,7 @@ namespace Emon1432\LaravelKit\Console\Commands;
 
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
+use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
 use Emon1432\LaravelKit\Installers\SettingsModuleInstaller;
 use Emon1432\LaravelKit\Installers\TrashModuleInstaller;
 use Emon1432\LaravelKit\Support\KitManifest;
@@ -22,7 +23,7 @@ use function Laravel\Prompts\select;
 final class AddModuleCommand extends Command
 {
     protected $signature = 'kit:add
-        {module? : Module slug to install (settings, contact-us, activity-log, trash)}
+        {module? : Module slug to install (settings, contact-us, activity-log, trash, invitations)}
         {--path= : Custom target application base path}';
 
     protected $description = 'Add an optional laravel-kit module to an existing project.';
@@ -49,6 +50,7 @@ final class AddModuleCommand extends Command
                     'contact-us' => 'Contact Us (Public submission + Admin inquiry inbox)',
                     'activity-log' => 'Activity Log (Audit trail + LogsActivity trait)',
                     'trash' => 'Trash (Restore or permanently delete soft-deleted records)',
+                    'invitations' => 'Invitations (Email invite links + scoped/role assignment)',
                 ],
             );
         }
@@ -68,11 +70,12 @@ final class AddModuleCommand extends Command
             'contact-us' => (new ContactModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
             'activity-log' => (new ActivityLogModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
             'trash' => (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
+            'invitations' => (new InvitationModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
             default => null,
         };
 
-        if (! in_array($module, ['settings', 'contact-us', 'activity-log', 'trash'], true)) {
-            $this->components->error("Unknown module [{$module}]. Available modules: settings, contact-us, activity-log, trash.");
+        if (! in_array($module, ['settings', 'contact-us', 'activity-log', 'trash', 'invitations'], true)) {
+            $this->components->error("Unknown module [{$module}]. Available modules: settings, contact-us, activity-log, trash, invitations.");
 
             return self::FAILURE;
         }

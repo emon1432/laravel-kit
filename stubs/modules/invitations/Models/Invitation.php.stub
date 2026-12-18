@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Invitation extends Model
+{
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'email',
+        'token',
+        'role_id',
+        'scope_type',
+        'scope_id',
+        'invited_by',
+        'expires_at',
+        'accepted_at',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'role_id' => 'integer',
+            'scope_id' => 'integer',
+            'expires_at' => 'datetime',
+            'accepted_at' => 'datetime',
+        ];
+    }
+
+    public function inviter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invited_by');
+    }
+
+    {{INVITATION_ROLE_RELATION}}
+
+    public function isAccepted(): bool
+    {
+        return $this->accepted_at !== null;
+    }
+
+    public function isExpired(): bool
+    {
+        return ! $this->isAccepted() && $this->expires_at->isPast();
+    }
+
+    public function isPending(): bool
+    {
+        return ! $this->isAccepted() && ! $this->isExpired();
+    }
+
+    public function statusLabel(): string
+    {
+        if ($this->isAccepted()) {
+            return 'accepted';
+        }
+
+        if ($this->isExpired()) {
+            return 'expired';
+        }
+
+        return 'pending';
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopePending(Builder $query): Builder
+    {
+        return $query->whereNull('accepted_at')->where('expires_at', '>', now());
+    }
+}

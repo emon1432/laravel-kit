@@ -1,0 +1,99 @@
+@extends('admin.auth.layout')
+
+@section('title', __('Accept Invitation').' - '.($siteName ?? config('app.name')))
+
+@section('content')
+    @if (($authLayout ?? 'basic') !== 'cover')
+        <div class="card">
+            <div class="card-body">
+    @endif
+            @include('admin.auth.partials.brand')
+
+            <h4 class="mb-1">{{ __('Accept Invitation') }}</h4>
+            <p class="mb-6">{{ __('Set up your account for :email', ['email' => $invitation->email]) }}</p>
+
+            @if ($errors->any())
+                <div class="alert alert-danger alert-dismissible mb-4" role="alert">
+                    {{ $errors->first() }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ __('Close') }}"></button>
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('invitations.accept.store', $invitation->token) }}" class="js-auth-form">
+                @csrf
+
+                <div class="mb-4">
+                    <label for="name" class="form-label">{{ __('Full Name') }}</label>
+                    <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        class="form-control @error('name') is-invalid @enderror"
+                        value="{{ old('name') }}"
+                        placeholder="{{ __('Enter your full name') }}"
+                        required
+                        autofocus
+                    />
+                    @error('name')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label" for="password">{{ __('Password') }}</label>
+                    <div class="input-group input-group-merge">
+                        <input
+                            type="password"
+                            id="password"
+                            class="form-control js-password-input @error('password') is-invalid @enderror"
+                            name="password"
+                            placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;"
+                            required
+                            autocomplete="new-password"
+                        />
+                        <button
+                            type="button"
+                            class="input-group-text cursor-pointer js-password-toggle"
+                            aria-label="{{ __('Toggle password visibility') }}"
+                            aria-pressed="false"
+                        >
+                            <i class="icon-base ti tabler-eye-off"></i>
+                        </button>
+                    </div>
+                    @error('password')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="mb-6">
+                    <label class="form-label" for="password_confirmation">{{ __('Confirm Password') }}</label>
+                    <div class="input-group input-group-merge">
+                        <input
+                            type="password"
+                            id="password_confirmation"
+                            class="form-control js-password-input"
+                            name="password_confirmation"
+                            placeholder="&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;&#xb7;"
+                            required
+                            autocomplete="new-password"
+                        />
+                        <button
+                            type="button"
+                            class="input-group-text cursor-pointer js-password-toggle"
+                            aria-label="{{ __('Toggle password visibility') }}"
+                            aria-pressed="false"
+                        >
+                            <i class="icon-base ti tabler-eye-off"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary d-grid w-100" data-loading-text="{{ __('Activating account...') }}">
+                    {{ __('Activate Account') }}
+                </button>
+            </form>
+    @if (($authLayout ?? 'basic') !== 'cover')
+            </div>
+        </div>
+    @endif
+@endsection

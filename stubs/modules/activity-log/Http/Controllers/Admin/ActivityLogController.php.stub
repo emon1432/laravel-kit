@@ -6,41 +6,112 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Support\Datatable\ServerSideDatatable;
+use App\View\Components\Actions;
+use App\View\Components\StatusBadge;
+use App\View\Components\UserInfo;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ActivityLogController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $search = trim((string) $request->query('search', ''));
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
 
-        $logs = ActivityLog::query()
-            ->with('user')
-            ->when($search !== '', static function ($query) use ($search): void {
-                $query->where(static function ($q) use ($search): void {
-                    $q->where('action', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%")
-                        ->orWhere('ip_address', 'like', "%{$search}%");
-                });
-            })
-            ->latest('id')
-            ->paginate(20)
-            ->withQueryString();
+        return view('admin.pages.activity-logs.index');
+    }
 
-        return view('admin.pages.activity-logs.index', [
-            'logs' => $logs,
-            'search' => $search,
+    public function show(ActivityLog $activityLog): View
+    {
+        $activityLog->load('user');
+
+        return view('admin.pages.activity-logs.show', [
+            'activityLog' => $activityLog,
         ]);
     }
 
-    public function destroy(ActivityLog $activityLog): RedirectResponse
+    public function destroy(Request $request, ActivityLog $activityLog): RedirectResponse|JsonResponse
     {
         $activityLog->delete();
 
-        notify()->success(__('Activity log entry deleted.'), __('Success'));
+        $message = __('Activity log entry deleted.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.activity-logs.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.activity-logs.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $isTierOne = config('kit.tier') === 'tier-1';
+        $query = ActivityLog::query();
+
+        return ServerSideDatatable::make(
+            $request,
+            $query,
+            [
+                'with' => ['user'],
+                'searchable' => ['action', 'description', 'subject_type', 'ip_address'],
+                'orderable' => [
+                    0 => 'action',
+                    1 => 'subject_type',
+                    4 => 'created_at',
+                ],
+                'defaultOrder' => [
+                    'column' => 'id',
+                    'dir' => 'desc',
+                ],
+            ],
+            function (ActivityLog $log) use ($request, $isTierOne): array {
+                $canView = $isTierOne || ($request->user()?->can('activity-logs.view') ?? false);
+                $canDelete = $isTierOne || ($request->user()?->can('activity-logs.delete') ?? false);
+
+                $subjectName = $log->subject_type
+                    ? class_basename((string) $log->subject_type).($log->subject_id ? ' #'.$log->subject_id : '')
+                    : '-';
+
+                $descText = e(Str::limit((string) ($log->description ?: '-'), 70));
+                $ipHtml = $log->ip_address
+                    ? '<br><small class="text-body-secondary"><code>'.e((string) $log->ip_address).'</code></small>'
+                    : '';
+
+                return [
+                    'action_badge' => (new StatusBadge((string) $log->action))->render()->render(),
+                    'subject_cell' => '<span class="badge bg-label-secondary">'.e($subjectName).'</span>',
+                    'user_cell' => (new UserInfo($log->user, $log->ip_address ?: __('System')))->render()->render(),
+                    'description_cell' => '<div>'.$descText.$ipHtml.'</div>',
+                    'time_cell' => '<span class="text-body-secondary small">'.e($log->created_at?->diffForHumans() ?? '-').'</span>',
+                    'actions' => (new Actions([
+                        'model' => $log,
+                        'resource' => 'admin.activity-logs',
+                        'permission_prefix' => 'activity-logs',
+                        'buttons' => [
+                            'basic' => [
+                                'view' => $canView,
+                                'edit' => false,
+                                'delete' => $canDelete,
+                            ],
+                        ],
+                    ]))->render()->render(),
+                ];
+            }
+        );
     }
 }

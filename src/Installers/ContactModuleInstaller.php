@@ -41,6 +41,8 @@ final class ContactModuleInstaller
     [
         'key' => 'contacts',
         'title' => 'Contact Inquiries',
+        'section' => 'Communication',
+        'order' => 40,
         'icon' => 'ti tabler-mail',
         'route' => 'admin.contacts.index',
         'active_pattern' => 'admin.contacts.*',{$permissionLine}

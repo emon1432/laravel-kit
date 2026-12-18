@@ -9,15 +9,39 @@
     </div>
 
     <div class="navbar-nav-right d-flex align-items-center justify-content-end" id="navbar-collapse">
+        {{-- Left: Global Live Search or Page Title --}}
         <div class="navbar-nav align-items-center">
-            <div class="nav-item mb-0">
-                <span class="fw-medium text-heading">@yield('page_title', __('Dashboard'))</span>
-            </div>
+            @if (\Illuminate\Support\Facades\Route::has('admin.global-search'))
+                <div class="nav-item navbar-search-wrapper px-md-0 px-2 mb-0">
+                    <a class="nav-item nav-link search-toggler d-flex align-items-center px-0" href="javascript:void(0);">
+                        <span class="d-inline-block text-body-secondary fw-normal" id="adminGlobalSearch"></span>
+                    </a>
+                </div>
+            @else
+                <div class="nav-item mb-0">
+                    <span class="fw-medium text-heading">@yield('page_title', __('Dashboard'))</span>
+                </div>
+            @endif
         </div>
 
         <ul class="navbar-nav flex-row align-items-center ms-md-auto">
+            {{-- Quick Clear Cache Button --}}
+            @if (\Illuminate\Support\Facades\Route::has('admin.clear-cache'))
+                <li class="nav-item me-2 me-xl-0">
+                    <a
+                        class="nav-link btn btn-icon btn-text-secondary rounded-pill"
+                        href="{{ route('admin.clear-cache') }}"
+                        data-bs-toggle="tooltip"
+                        data-bs-placement="bottom"
+                        title="{{ __('Clear System Cache') }}"
+                    >
+                        <i class="icon-base ti tabler-refresh icon-22px text-heading"></i>
+                    </a>
+                </li>
+            @endif
+
             {{-- Style Switcher --}}
-            <li class="nav-item dropdown me-2">
+            <li class="nav-item dropdown me-2 me-xl-0">
                 <a
                     class="nav-link dropdown-toggle hide-arrow btn btn-icon btn-text-secondary rounded-pill"
                     id="nav-theme"
@@ -54,6 +78,20 @@
                     $avatarUrl = ! empty($authUser->avatar)
                         ? asset('storage/'.$authUser->avatar)
                         : asset('admin/img/avatars/default.png');
+
+                    $roleSubtitle = $authUser->email;
+                    if (config('kit.tier') !== 'tier-1' && method_exists($authUser, 'roles')) {
+                        try {
+                            $primaryRole = $authUser->relationLoaded('roles')
+                                ? $authUser->roles->first()
+                                : $authUser->roles()->first();
+                            if ($primaryRole) {
+                                $roleSubtitle = $primaryRole->name;
+                            }
+                        } catch (\Throwable) {
+                            // Keep email fallback if RBAC tables are not ready.
+                        }
+                    }
                 @endphp
                 <li class="nav-item navbar-dropdown dropdown-user dropdown">
                     <a
@@ -76,7 +114,7 @@
                                     </div>
                                     <div class="flex-grow-1">
                                         <h6 class="mb-0">{{ $authUser->name }}</h6>
-                                        <small class="text-body-secondary">{{ $authUser->email }}</small>
+                                        <small class="text-body-secondary">{{ $roleSubtitle }}</small>
                                     </div>
                                 </div>
                             </a>
@@ -90,11 +128,20 @@
                                 </a>
                             </li>
                         @endif
+                        @if (\Illuminate\Support\Facades\Route::has('admin.settings.edit'))
+                            <li>
+                                <a class="dropdown-item" href="{{ route('admin.settings.edit') }}">
+                                    <i class="icon-base ti tabler-settings me-3 icon-md"></i>
+                                    <span class="align-middle">{{ __('Settings') }}</span>
+                                </a>
+                            </li>
+                        @endif
+                        <li><div class="dropdown-divider my-1 mx-n2"></div></li>
                         <li>
                             <div class="d-grid px-2 pt-2 pb-1">
                                 <form method="POST" action="{{ route('logout') }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-sm btn-danger d-flex w-100 justify-content-center">
+                                    <button type="submit" class="btn btn-sm btn-danger d-flex w-100 justify-content-center align-items-center">
                                         <small class="align-middle">{{ __('Logout') }}</small>
                                         <i class="icon-base ti tabler-logout ms-2 icon-14px"></i>
                                     </button>

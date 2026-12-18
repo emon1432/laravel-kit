@@ -3,177 +3,245 @@
 @php
     $isEdit = $user !== null;
     $tier = config('kit.tier');
+    $avatarUrl = ($isEdit && ! empty($user->avatar))
+        ? asset('storage/'.$user->avatar)
+        : asset('admin/img/avatars/default.png');
 @endphp
 
-@section('title', ($isEdit ? __('Edit User') : __('Create User')).' - '.config('app.name'))
-@section('page_title', $isEdit ? __('Edit User') : __('Create User'))
+@section('title', $isEdit ? __('Edit User') : __('Create New User'))
+@section('page_title', $isEdit ? __('Edit User') : __('Create New User'))
 
 @section('content')
-    <div class="card">
-        <div class="card-header d-flex align-items-center justify-content-between">
-            <h5 class="mb-0">{{ $isEdit ? __('Edit User') : __('Create User') }}</h5>
-            <a href="{{ route('admin.users.index') }}" class="btn btn-label-secondary">
-                <i class="icon-base ti tabler-arrow-left me-1"></i>
-                {{ __('Back') }}
-            </a>
-        </div>
-
-        <div class="card-body border-top">
-            <form
-                method="POST"
-                action="{{ $isEdit ? route('admin.users.update', $user) : route('admin.users.store') }}"
-            >
-                @csrf
-                @if ($isEdit)
-                    @method('PUT')
-                @endif
-
-                <div class="row g-4">
-                    <div class="col-md-6">
-                        <label for="name" class="form-label">{{ __('Full Name') }} <span class="text-danger">*</span></label>
-                        <input
-                            type="text"
-                            id="name"
-                            name="name"
-                            value="{{ old('name', $user?->name) }}"
-                            class="form-control @error('name') is-invalid @enderror"
-                            required
-                            autocomplete="name"
-                        />
-                        @error('name')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="card-title mb-0">{{ $isEdit ? __('Edit User') : __('Create New User') }}</h5>
+                        <small class="text-body-secondary">{{ __('Configure user account details, status, and security credentials') }}</small>
                     </div>
+                    <a class="btn btn-label-secondary" href="{{ route('admin.users.index') }}">
+                        <i class="icon-base ti tabler-arrow-back-up icon-xs me-1"></i>
+                        {{ __('Back to Users List') }}
+                    </a>
+                </div>
 
-                    <div class="col-md-6">
-                        <label for="email" class="form-label">{{ __('Email Address') }} <span class="text-danger">*</span></label>
-                        <input
-                            type="email"
-                            id="email"
-                            name="email"
-                            value="{{ old('email', $user?->email) }}"
-                            class="form-control @error('email') is-invalid @enderror"
-                            required
-                            autocomplete="email"
-                        />
-                        @error('email')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                <div class="card-body pt-6">
+                    <form
+                        class="row g-6 common-form"
+                        action="{{ $isEdit ? route('admin.users.update', $user) : route('admin.users.store') }}"
+                        method="POST"
+                        enctype="multipart/form-data"
+                    >
+                        @csrf
+                        @if ($isEdit)
+                            @method('PUT')
+                        @endif
 
-                    <div class="col-md-6">
-                        <label for="phone" class="form-label">{{ __('Phone') }}</label>
-                        <input
-                            type="text"
-                            id="phone"
-                            name="phone"
-                            value="{{ old('phone', $user?->phone) }}"
-                            class="form-control @error('phone') is-invalid @enderror"
-                            autocomplete="tel"
-                        />
-                        @error('phone')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                        <div class="col-12">
+                            <h6 class="mb-2">{{ __('User Information') }}</h6>
+                            <hr class="mt-0" />
+                        </div>
 
-                    <div class="col-md-6">
-                        <label for="status" class="form-label">{{ __('Status') }} <span class="text-danger">*</span></label>
-                        <select id="status" name="status" class="form-select @error('status') is-invalid @enderror" required>
-                            <option value="active" @selected(old('status', $user?->status ?? 'active') === 'active')>{{ __('Active') }}</option>
-                            <option value="inactive" @selected(old('status', $user?->status) === 'inactive')>{{ __('Inactive') }}</option>
-                        </select>
-                        @error('status')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    @if ($tier === 'tier-2')
-                        <div class="col-md-6">
-                            <label for="user_type" class="form-label">{{ __('User Type') }} <span class="text-danger">*</span></label>
-                            <select id="user_type" name="user_type" class="form-select @error('user_type') is-invalid @enderror" required>
-                                <option value="admin" @selected(old('user_type', $user?->user_type ?? 'admin') === 'admin')>{{ __('Admin') }}</option>
-                                <option value="customer" @selected(old('user_type', $user?->user_type) === 'customer')>{{ __('Customer') }}</option>
-                            </select>
-                            @error('user_type')
+                        <div class="col-md-6 form-control-validation">
+                            <label class="form-label" for="name">{{ __('Full Name') }} <span class="text-danger">*</span></label>
+                            <input
+                                type="text"
+                                name="name"
+                                id="name"
+                                class="form-control @error('name') is-invalid @enderror"
+                                value="{{ old('name', $user?->name) }}"
+                                placeholder="{{ __('Enter full name') }}"
+                                required
+                                autocomplete="name"
+                            />
+                            @error('name')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
-                    @endif
 
-                    @if ($tier !== 'tier-1')
-                        @php
-                            $selectedRoleIds = collect(old('role_ids', $user ? $user->roles->pluck('id')->all() : []))
-                                ->map(static fn ($id): int => (int) $id)
-                                ->all();
-                        @endphp
-                        <div class="col-md-6">
-                            <label for="role_ids" class="form-label">{{ __('Roles') }}</label>
-                            <select
-                                id="role_ids"
-                                name="role_ids[]"
-                                class="form-select select2 @error('role_ids') is-invalid @enderror"
-                                multiple
-                            >
-                                @foreach ($roles as $role)
-                                    <option value="{{ $role->id }}" @selected(in_array((int) $role->id, $selectedRoleIds, true))>
-                                        {{ $role->name }}
-                                    </option>
-                                @endforeach
+                        <div class="col-md-6 form-control-validation">
+                            <label class="form-label" for="email">{{ __('Email Address') }} <span class="text-danger">*</span></label>
+                            <input
+                                type="email"
+                                name="email"
+                                id="email"
+                                class="form-control @error('email') is-invalid @enderror"
+                                value="{{ old('email', $user?->email) }}"
+                                placeholder="{{ __('Enter email address') }}"
+                                required
+                                autocomplete="email"
+                            />
+                            @error('email')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-md-6 form-control-validation">
+                            <label class="form-label" for="phone">{{ __('Phone Number') }}</label>
+                            <input
+                                type="text"
+                                name="phone"
+                                id="phone"
+                                class="form-control @error('phone') is-invalid @enderror"
+                                value="{{ old('phone', $user?->phone) }}"
+                                placeholder="{{ __('Enter phone number') }}"
+                                autocomplete="tel"
+                            />
+                            @error('phone')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="col-md-6 form-control-validation">
+                            <label class="form-label" for="status">{{ __('Status') }} <span class="text-danger">*</span></label>
+                            <select class="form-select @error('status') is-invalid @enderror" name="status" id="status" required>
+                                <option value="active" @selected(old('status', $user?->status ?? 'active') === 'active')>{{ __('Active') }}</option>
+                                <option value="inactive" @selected(old('status', $user?->status) === 'inactive')>{{ __('Inactive') }}</option>
                             </select>
-                            @error('role_ids')
+                            @error('status')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        @if ($tier === 'tier-2')
+                            <div class="col-md-6 form-control-validation">
+                                <label class="form-label" for="user_type">{{ __('User Type') }} <span class="text-danger">*</span></label>
+                                <select class="form-select @error('user_type') is-invalid @enderror" name="user_type" id="user_type" required>
+                                    <option value="admin" @selected(old('user_type', $user?->user_type ?? 'admin') === 'admin')>{{ __('Admin') }}</option>
+                                    <option value="customer" @selected(old('user_type', $user?->user_type) === 'customer')>{{ __('Customer') }}</option>
+                                </select>
+                                @error('user_type')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endif
+
+                        @if ($tier !== 'tier-1')
+                            @php
+                                $selectedRoleIds = collect(old('role_ids', $user ? $user->roles->pluck('id')->all() : []))
+                                    ->map(static fn ($id): int => (int) $id)
+                                    ->all();
+                            @endphp
+                            <div class="col-md-6 form-control-validation">
+                                <label class="form-label" for="role_ids">{{ __('Roles') }}</label>
+                                <select
+                                    id="role_ids"
+                                    name="role_ids[]"
+                                    class="form-select @error('role_ids') is-invalid @enderror"
+                                    data-placeholder="{{ __('Select roles') }}"
+                                    multiple
+                                >
+                                    @foreach ($roles as $role)
+                                        <option value="{{ $role->id }}" @selected(in_array((int) $role->id, $selectedRoleIds, true))>
+                                            {{ $role->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('role_ids')
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        @endif
+
+                        <div class="col-md-6 form-control-validation">
+                            <label class="form-label" for="avatar">{{ __('Profile Avatar') }}</label>
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="flex-shrink-0">
+                                    <img
+                                        id="user_avatar_preview"
+                                        src="{{ $avatarUrl }}"
+                                        class="rounded border object-fit-cover"
+                                        width="60"
+                                        height="60"
+                                        alt="{{ __('Avatar Preview') }}"
+                                    />
+                                </div>
+                                <div class="flex-grow-1">
+                                    <input
+                                        type="file"
+                                        name="avatar"
+                                        id="avatar"
+                                        class="form-control @error('avatar') is-invalid @enderror"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        onchange="if (this.files && this.files[0]) { document.getElementById('user_avatar_preview').src = window.URL.createObjectURL(this.files[0]); }"
+                                    />
+                                    <small class="text-body-secondary d-block mt-1">{{ __('Allowed formats: JPG, PNG, WEBP. Max: 2MB') }}</small>
+                                    @error('avatar')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <h6 class="mb-2">{{ __('Password') }}</h6>
+                            <hr class="mt-0" />
+                        </div>
+
+                        <div class="col-md-6 form-password-toggle form-control-validation">
+                            <label class="form-label" for="password">
+                                {{ __('Password') }}
+                                @if (! $isEdit)
+                                    <span class="text-danger">*</span>
+                                @endif
+                            </label>
+                            <div class="input-group">
+                                <input
+                                    type="password"
+                                    class="form-control @error('password') is-invalid @enderror"
+                                    id="password"
+                                    name="password"
+                                    placeholder="{{ __('Enter password') }}"
+                                    {{ $isEdit ? '' : 'required' }}
+                                    autocomplete="new-password"
+                                />
+                                <span class="input-group-text cursor-pointer toggle-password-visibility" title="{{ __('Show / Hide Password') }}">
+                                    <i class="icon-base ti tabler-eye-off"></i>
+                                </span>
+                            </div>
+                            @if ($isEdit)
+                                <small class="text-body-secondary d-block mt-1">{{ __('Leave blank to keep current password.') }}</small>
+                            @endif
+                            @error('password')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
                         </div>
-                    @endif
 
-                    <div class="col-md-6">
-                        <label for="password" class="form-label">
-                            {{ __('Password') }}
-                            @if (! $isEdit)
-                                <span class="text-danger">*</span>
-                            @endif
-                        </label>
-                        <input
-                            type="password"
-                            id="password"
-                            name="password"
-                            class="form-control @error('password') is-invalid @enderror"
-                            {{ $isEdit ? '' : 'required' }}
-                            autocomplete="new-password"
-                        />
-                        @if ($isEdit)
-                            <small class="text-body-secondary">{{ __('Leave blank to keep current password.') }}</small>
-                        @endif
-                        @error('password')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                        @enderror
-                    </div>
+                        <div class="col-md-6 form-password-toggle form-control-validation">
+                            <label class="form-label" for="password_confirmation">
+                                {{ __('Confirm Password') }}
+                                @if (! $isEdit)
+                                    <span class="text-danger">*</span>
+                                @endif
+                            </label>
+                            <div class="input-group">
+                                <input
+                                    type="password"
+                                    name="password_confirmation"
+                                    id="password_confirmation"
+                                    class="form-control"
+                                    placeholder="{{ __('Confirm password') }}"
+                                    {{ $isEdit ? '' : 'required' }}
+                                    autocomplete="new-password"
+                                />
+                                <span class="input-group-text cursor-pointer toggle-password-visibility" title="{{ __('Show / Hide Password') }}">
+                                    <i class="icon-base ti tabler-eye-off"></i>
+                                </span>
+                            </div>
+                        </div>
 
-                    <div class="col-md-6">
-                        <label for="password_confirmation" class="form-label">
-                            {{ __('Confirm Password') }}
-                            @if (! $isEdit)
-                                <span class="text-danger">*</span>
-                            @endif
-                        </label>
-                        <input
-                            type="password"
-                            id="password_confirmation"
-                            name="password_confirmation"
-                            class="form-control"
-                            {{ $isEdit ? '' : 'required' }}
-                            autocomplete="new-password"
-                        />
-                    </div>
+                        <div class="col-12 pt-2 border-top">
+                            <x-form-action-button
+                                :resource="'admin.users'"
+                                :permissionPrefix="'users'"
+                                :action="$isEdit ? 'edit' : 'create'"
+                                :type="'page'"
+                            />
+                        </div>
+                    </form>
                 </div>
-
-                <div class="mt-6 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">
-                        {{ $isEdit ? __('Update User') : __('Create User') }}
-                    </button>
-                    <a href="{{ route('admin.users.index') }}" class="btn btn-label-secondary">{{ __('Cancel') }}</a>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 @endsection

@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateSettingsRequest;
 use App\Models\Setting;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 
 class SettingController extends Controller
@@ -20,7 +21,7 @@ class SettingController extends Controller
         ]);
     }
 
-    public function update(UpdateSettingsRequest $request, UpdateSettingsAction $action): RedirectResponse
+    public function update(UpdateSettingsRequest $request, UpdateSettingsAction $action): RedirectResponse|JsonResponse
     {
         $action->execute(
             $request->validated(),
@@ -28,7 +29,17 @@ class SettingController extends Controller
             $request->file('site_favicon'),
         );
 
-        notify()->success(__('Settings updated successfully.'), __('Success'));
+        $message = __('Settings updated successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.settings.edit'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.settings.edit');
     }

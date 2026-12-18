@@ -46,6 +46,8 @@ final class SettingsModuleInstaller
     [
         'key' => 'settings',
         'title' => 'Settings',
+        'section' => 'System',
+        'order' => 60,
         'icon' => 'ti tabler-settings',
         'route' => 'admin.settings.edit',
         'active_pattern' => 'admin.settings.*',{$permissionLine}

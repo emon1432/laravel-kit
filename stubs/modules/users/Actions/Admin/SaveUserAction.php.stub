@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Actions\Admin;
 
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 class SaveUserAction
 {
@@ -29,6 +31,13 @@ class SaveUserAction
 
             if (! empty($validated['password'])) {
                 $payload['password'] = Hash::make((string) $validated['password']);
+            }
+
+            if (($validated['avatar'] ?? null) instanceof UploadedFile) {
+                if ($user !== null && ! empty($user->avatar) && Storage::disk('public')->exists($user->avatar)) {
+                    Storage::disk('public')->delete($user->avatar);
+                }
+                $payload['avatar'] = $validated['avatar']->store('avatars', 'public');
             }
 
             if ($user === null) {

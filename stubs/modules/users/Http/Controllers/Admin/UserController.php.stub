@@ -10,37 +10,36 @@ use App\Http\Requests\Admin\StoreUserRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 {{ROLE_MODEL_IMPORT}}
 use App\Models\User;
+use App\Support\Datatable\ServerSideDatatable;
+use App\View\Components\Actions;
+use App\View\Components\ContactInfo;
+use App\View\Components\StatusBadge;
+use App\View\Components\UserInfo;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class UserController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $search = trim((string) $request->query('search', ''));
-        $status = (string) $request->query('status', '');
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
 
-        $users = User::query()
-            {{USER_EAGER_LOAD}}
-            ->when($search !== '', static function ($query) use ($search): void {
-                $query->where(static function ($q) use ($search): void {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%");
-                });
-            })
-            ->when(in_array($status, ['active', 'inactive'], true), static function ($query) use ($status): void {
-                $query->where('status', $status);
-            })
-            ->latest('id')
-            ->paginate(15)
-            ->withQueryString();
+        $total = User::query()->count();
+        $active = User::query()->where('status', 'active')->count();
+        $inactive = max(0, $total - $active);
+        $recent = User::query()->where('created_at', '>=', now()->subDays(30))->count();
 
         return view('admin.pages.users.index', [
-            'users' => $users,
-            'search' => $search,
-            'status' => $status,
+            'stats' => [
+                'total' => $total,
+                'active' => $active,
+                'inactive' => $inactive,
+                'recent' => $recent,
+            ],
         ]);
     }
 
@@ -52,11 +51,21 @@ class UserController extends Controller
         ]);
     }
 
-    public function store(StoreUserRequest $request, SaveUserAction $action): RedirectResponse
+    public function store(StoreUserRequest $request, SaveUserAction $action): RedirectResponse|JsonResponse
     {
         $action->execute($request->validated());
 
-        notify()->success(__('User created successfully.'), __('Success'));
+        $message = __('User created successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.users.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.users.index');
     }
@@ -71,19 +80,38 @@ class UserController extends Controller
         ]);
     }
 
-    public function update(UpdateUserRequest $request, User $user, SaveUserAction $action): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user, SaveUserAction $action): RedirectResponse|JsonResponse
     {
         $action->execute($request->validated(), $user);
 
-        notify()->success(__('User updated successfully.'), __('Success'));
+        $message = __('User updated successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.users.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.users.index');
     }
 
-    public function toggleStatus(Request $request, User $user): RedirectResponse
+    public function toggleStatus(Request $request, User $user): RedirectResponse|JsonResponse
     {
         if ($request->user()?->getKey() === $user->getKey()) {
-            notify()->error(__('You cannot deactivate your own account.'), __('Error'));
+            $message = __('You cannot deactivate your own account.');
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 422,
+                    'message' => $message,
+                ], 422);
+            }
+
+            notify()->error($message, __('Error'));
 
             return back();
         }
@@ -92,23 +120,141 @@ class UserController extends Controller
             'status' => $user->status === 'active' ? 'inactive' : 'active',
         ]);
 
-        notify()->success(__('User status updated.'), __('Success'));
+        $message = __('User status updated.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return back();
     }
 
-    public function destroy(Request $request, User $user): RedirectResponse
+    public function destroy(Request $request, User $user): RedirectResponse|JsonResponse
     {
         if ($request->user()?->getKey() === $user->getKey()) {
-            notify()->error(__('You cannot delete your own account.'), __('Error'));
+            $message = __('You cannot delete your own account.');
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 422,
+                    'message' => $message,
+                ], 422);
+            }
+
+            notify()->error($message, __('Error'));
 
             return back();
         }
 
         $user->delete();
 
-        notify()->success(__('User deleted successfully.'), __('Success'));
+        $message = __('User deleted successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.users.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.users.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $isTierOne = config('kit.tier') === 'tier-1';
+        $query = User::query(){{USER_EAGER_LOAD}};
+
+        $orderable = [
+            0 => 'name',
+            1 => 'email',
+        ];
+        if ($isTierOne) {
+            $orderable[2] = 'status';
+            $orderable[3] = 'created_at';
+        } else {
+            $orderable[3] = 'status';
+            $orderable[4] = 'created_at';
+        }
+
+        return ServerSideDatatable::make(
+            $request,
+            $query,
+            [
+                'searchable' => ['name', 'email', 'phone'],
+                'orderable' => $orderable,
+                'defaultOrder' => [
+                    'column' => 'id',
+                    'dir' => 'desc',
+                ],
+            ],
+            function (User $user) use ($request, $isTierOne): array {
+                $canEdit = $isTierOne || ($request->user()?->can('users.edit') ?? false);
+                $canDelete = ($isTierOne || ($request->user()?->can('users.delete') ?? false))
+                    && $request->user()?->getKey() !== $user->getKey();
+
+                $customButtons = [];
+                if ($canEdit && $request->user()?->getKey() !== $user->getKey()) {
+                    $isActive = ($user->status ?? 'active') === 'active';
+                    $customButtons['toggle_status'] = [
+                        'label' => $isActive ? __('Deactivate') : __('Activate'),
+                        'icon' => $isActive ? 'tabler-user-off' : 'tabler-user-check',
+                        'class' => 'ajax-record-action',
+                        'permission' => 'users.edit',
+                        'form' => [
+                            'action' => route('admin.users.toggle-status', $user),
+                            'method' => 'PATCH',
+                        ],
+                    ];
+                }
+
+                $rolesHtml = '<span class="text-body-secondary">-</span>';
+                if (! $isTierOne && method_exists($user, 'roles')) {
+                    $badges = $user->roles->map(
+                        static fn ($role): string => '<span class="badge bg-label-primary me-1">'.e((string) $role->name).'</span>'
+                    )->implode('');
+                    if ($badges !== '') {
+                        $rolesHtml = $badges;
+                    }
+                }
+
+                $editUrl = $canEdit ? route('admin.users.edit', $user) : null;
+                $subtitle = ! empty($user->user_type)
+                    ? ucfirst((string) $user->user_type)
+                    : ($user->email ?: ($user->phone ?: __('User')));
+
+                return [
+                    'user_cell' => (new UserInfo($user, $subtitle, $editUrl))->render()->render(),
+                    'contact_cell' => (new ContactInfo($user))->render()->render(),
+                    'roles_cell' => $rolesHtml,
+                    'status_cell' => (new StatusBadge((string) ($user->status ?? 'active')))->render()->render(),
+                    'joined_cell' => '<span class="text-body-secondary small">'.e($user->created_at?->format('d M, Y') ?? '-').'</span>',
+                    'actions' => (new Actions([
+                        'model' => $user,
+                        'resource' => 'admin.users',
+                        'permission_prefix' => 'users',
+                        'buttons' => [
+                            'basic' => [
+                                'view' => false,
+                                'edit' => $canEdit,
+                                'delete' => $canDelete,
+                            ],
+                            'custom' => $customButtons,
+                        ],
+                    ]))->render()->render(),
+                ];
+            }
+        );
     }
 }

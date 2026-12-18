@@ -1,0 +1,141 @@
+@php
+    $basicButtons = $actions['buttons']['basic'] ?? [];
+    $resource = (string) ($actions['resource'] ?? '');
+    $permissionPrefix = (string) ($actions['permission_prefix'] ?? \Illuminate\Support\Str::after($resource, 'admin.'));
+    $model = $actions['model'] ?? null;
+    $modelId = is_object($model) ? ($model->id ?? null) : (is_array($model) ? ($model['id'] ?? null) : $model);
+
+    $isTierOne = config('kit.tier') === 'tier-1';
+    $canAccess = static function (?string $permission) use ($isTierOne): bool {
+        if ($permission === null || $permission === '' || $isTierOne) {
+            return true;
+        }
+
+        return auth()->check() && auth()->user()->can($permission);
+    };
+
+    $canView = ! empty($basicButtons['view'])
+        && $resource !== ''
+        && \Illuminate\Support\Facades\Route::has($resource.'.show')
+        && $canAccess($permissionPrefix !== '' ? $permissionPrefix.'.view' : null);
+
+    $canEdit = ! empty($basicButtons['edit'])
+        && $resource !== ''
+        && \Illuminate\Support\Facades\Route::has($resource.'.edit')
+        && $canAccess($permissionPrefix !== '' ? $permissionPrefix.'.edit' : null);
+
+    $canDelete = ! empty($basicButtons['delete'])
+        && $resource !== ''
+        && \Illuminate\Support\Facades\Route::has($resource.'.destroy')
+        && $canAccess($permissionPrefix !== '' ? $permissionPrefix.'.delete' : null);
+
+    $customButtons = $actions['buttons']['custom'] ?? [];
+    $visibleCustomButtons = [];
+    if (! empty($customButtons) && is_array($customButtons)) {
+        foreach ($customButtons as $key => $details) {
+            $perm = $details['permission'] ?? null;
+            if ($canAccess(is_string($perm) ? $perm : null)) {
+                $visibleCustomButtons[$key] = $details;
+            }
+        }
+    }
+
+    $hasAnyAction = $canView || $canEdit || $canDelete || $visibleCustomButtons !== [];
+@endphp
+
+<div class="d-flex align-items-center justify-content-end">
+    @if ($hasAnyAction)
+        <a
+            href="javascript:void(0);"
+            class="btn btn-text-secondary rounded-pill waves-effect btn-icon dropdown-toggle hide-arrow"
+            data-bs-toggle="dropdown"
+            aria-expanded="false"
+        >
+            <i class="icon-base ti tabler-dots-vertical icon-22px"></i>
+        </a>
+        <div class="dropdown-menu dropdown-menu-end m-0">
+            @foreach ($visibleCustomButtons as $details)
+                @php
+                    $rawIcon = (string) ($details['icon'] ?? 'circle');
+                    if (str_starts_with($rawIcon, 'ti ')) {
+                        $iconClass = $rawIcon;
+                    } elseif (str_starts_with($rawIcon, 'tabler-')) {
+                        $iconClass = 'ti '.$rawIcon;
+                    } else {
+                        $iconClass = 'ti tabler-'.$rawIcon;
+                    }
+                    $hasForm = isset($details['form']) && is_array($details['form']);
+                @endphp
+                <a
+                    href="{{ $details['route'] ?? 'javascript:void(0);' }}"
+                    class="dropdown-item d-flex align-items-center {{ $details['class'] ?? '' }}"
+                    @if (! empty($details['target'])) target="{{ $details['target'] }}" @endif
+                    @if (! empty($details['title'])) title="{{ $details['title'] }}" @endif
+                    @if (! empty($details['data']) && is_array($details['data']))
+                        @foreach ($details['data'] as $dataKey => $dataVal)
+                            data-{{ $dataKey }}="{{ $dataVal }}"
+                        @endforeach
+                    @endif
+                    @if ($hasForm && empty($details['class']))
+                        onclick="event.preventDefault(); this.querySelector('form')?.submit();"
+                    @endif
+                >
+                    <i class="icon-base {{ $iconClass }} me-2"></i>
+                    @if ($hasForm)
+                        @php
+                            $formMethod = strtoupper((string) ($details['form']['method'] ?? 'POST'));
+                        @endphp
+                        <form action="{{ $details['form']['action'] }}" method="{{ $formMethod === 'GET' ? 'GET' : 'POST' }}" class="d-none">
+                            @csrf
+                            @if (in_array($formMethod, ['DELETE', 'PUT', 'PATCH'], true))
+                                @method($formMethod)
+                            @endif
+                        </form>
+                    @endif
+                    {{ $details['label'] ?? '' }}
+                </a>
+            @endforeach
+
+            @if ($canView)
+                @php
+                    $isModal = is_array($basicButtons['view']) && ! empty($basicButtons['view']['modal']);
+                    $viewUrl = $isModal ? 'javascript:void(0);' : route($resource.'.show', $modelId);
+                @endphp
+                <a
+                    href="{{ $viewUrl }}"
+                    class="dropdown-item d-flex align-items-center {{ $isModal ? 'view-'.str_replace('.', '-', $resource).'-modal' : '' }}"
+                    @if ($isModal) data-model="{{ is_string($model) ? $model : json_encode($model) }}" @endif
+                >
+                    <i class="icon-base ti tabler-eye me-2"></i>
+                    {{ __('View') }}
+                </a>
+            @endif
+
+            @if ($canEdit)
+                @php
+                    $isModal = is_array($basicButtons['edit']) && ! empty($basicButtons['edit']['modal']);
+                    $editUrl = $isModal ? 'javascript:void(0);' : route($resource.'.edit', $modelId);
+                @endphp
+                <a
+                    href="{{ $editUrl }}"
+                    class="dropdown-item d-flex align-items-center {{ $isModal ? 'edit-'.str_replace('.', '-', $resource).'-modal' : '' }}"
+                    @if ($isModal) data-model="{{ is_string($model) ? $model : json_encode($model) }}" @endif
+                >
+                    <i class="icon-base ti tabler-edit me-2"></i>
+                    {{ __('Edit') }}
+                </a>
+            @endif
+
+            @if ($canDelete)
+                <a href="javascript:void(0);" class="dropdown-item d-flex align-items-center delete-record text-danger">
+                    <i class="icon-base ti tabler-trash me-2"></i>
+                    <form action="{{ route($resource.'.destroy', $modelId) }}" method="POST" class="d-none">
+                        @csrf
+                        @method('DELETE')
+                    </form>
+                    {{ __('Delete') }}
+                </a>
+            @endif
+        </div>
+    @endif
+</div>

@@ -12,6 +12,7 @@ use Emon1432\LaravelKit\Installers\ProfileModuleInstaller;
 use Emon1432\LaravelKit\Installers\RbacInstaller;
 use Emon1432\LaravelKit\Installers\RoleModuleInstaller;
 use Emon1432\LaravelKit\Installers\SettingsModuleInstaller;
+use Emon1432\LaravelKit\Installers\TrashModuleInstaller;
 use Emon1432\LaravelKit\Installers\UserModuleInstaller;
 use Emon1432\LaravelKit\Installers\VuexyInstaller;
 use Emon1432\LaravelKit\LaravelKitServiceProvider;
@@ -108,10 +109,17 @@ final class SyncCommand extends Command
         $viewsTarget = $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views';
         $adminViews = $viewsTarget.DIRECTORY_SEPARATOR.'admin';
 
-        // Core Vuexy layouts, auth, dashboard, and welcome views
+        // Core Vuexy layouts, auth, dashboard, components, and welcome views
         $publisher->publishDirectory('vuexy/layouts', $adminViews.DIRECTORY_SEPARATOR.'layouts', [], true);
         $publisher->publishDirectory('vuexy/auth', $adminViews.DIRECTORY_SEPARATOR.'auth', [], true);
         $publisher->publishDirectory('vuexy/pages', $adminViews.DIRECTORY_SEPARATOR.'pages', [], true);
+        $publisher->publishDirectory('vuexy/components', $viewsTarget.DIRECTORY_SEPARATOR.'components', [], true);
+        $publisher->publish(
+            'vuexy/vendor/lara-izitoast/toast.blade.php.stub',
+            $viewsTarget.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'lara-izitoast'.DIRECTORY_SEPARATOR.'toast.blade.php',
+            [],
+            true,
+        );
         $publisher->publish(
             'vuexy/welcome.blade.php.stub',
             $viewsTarget.DIRECTORY_SEPARATOR.'welcome.blade.php',
@@ -127,6 +135,7 @@ final class SyncCommand extends Command
             'settings' => 'modules/settings/views',
             'contact-us' => 'modules/contact-us/views',
             'activity-log' => 'modules/activity-log/views',
+            'trash' => 'modules/trash/views',
         ];
 
         foreach ($modules as $module) {
@@ -188,11 +197,18 @@ final class SyncCommand extends Command
         $assetsLinked = is_link($publicAdminPath);
 
         if ($skipAssets || $assetsLinked) {
-            // Publish Vuexy Blade views, DashboardController, and config without touching symlinked/skipped assets
+            // Publish Vuexy Blade views, components, controllers, Support, and View classes without touching symlinked/skipped assets
             $viewsTarget = $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views'.DIRECTORY_SEPARATOR.'admin';
             $publisher->publishDirectory('vuexy/layouts', $viewsTarget.DIRECTORY_SEPARATOR.'layouts', [], true);
             $publisher->publishDirectory('vuexy/auth', $viewsTarget.DIRECTORY_SEPARATOR.'auth', [], true);
             $publisher->publishDirectory('vuexy/pages', $viewsTarget.DIRECTORY_SEPARATOR.'pages', [], true);
+            $publisher->publishDirectory('vuexy/components', $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views'.DIRECTORY_SEPARATOR.'components', [], true);
+            $publisher->publish(
+                'vuexy/vendor/lara-izitoast/toast.blade.php.stub',
+                $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views'.DIRECTORY_SEPARATOR.'vendor'.DIRECTORY_SEPARATOR.'lara-izitoast'.DIRECTORY_SEPARATOR.'toast.blade.php',
+                [],
+                true,
+            );
             $publisher->publish(
                 'vuexy/welcome.blade.php.stub',
                 $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views'.DIRECTORY_SEPARATOR.'welcome.blade.php',
@@ -202,6 +218,30 @@ final class SyncCommand extends Command
             $publisher->publish(
                 'vuexy/controllers/DashboardController.php.stub',
                 $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR.'Admin'.DIRECTORY_SEPARATOR.'DashboardController.php',
+                [],
+                true,
+            );
+            $publisher->publish(
+                'vuexy/controllers/GlobalSearchController.php.stub',
+                $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR.'Admin'.DIRECTORY_SEPARATOR.'GlobalSearchController.php',
+                [],
+                true,
+            );
+            $publisher->publishDirectory(
+                'vuexy/Support',
+                $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Support',
+                [],
+                true,
+            );
+            $publisher->publishDirectory(
+                'vuexy/View',
+                $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'View',
+                [],
+                true,
+            );
+            $publisher->publish(
+                'config/lara-izitoast.php.stub',
+                $base.DIRECTORY_SEPARATOR.'config'.DIRECTORY_SEPARATOR.'lara-izitoast.php',
                 [],
                 true,
             );
@@ -244,6 +284,11 @@ final class SyncCommand extends Command
 
         if (in_array('activity-log', $modules, true)) {
             (new ActivityLogModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
+                ->install($tier, true);
+        }
+
+        if (in_array('trash', $modules, true)) {
+            (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
                 ->install($tier, true);
         }
 

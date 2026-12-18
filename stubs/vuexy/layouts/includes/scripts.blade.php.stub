@@ -2,25 +2,36 @@
 <script src="{{ asset('admin/vendor/libs/popper/popper.js') }}"></script>
 <script src="{{ asset('admin/vendor/js/bootstrap.js') }}"></script>
 <script src="{{ asset('admin/vendor/libs/node-waves/node-waves.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/@algolia/autocomplete-js.js') }}"></script>
 <script src="{{ asset('admin/vendor/libs/pickr/pickr.js') }}"></script>
 <script src="{{ asset('admin/vendor/libs/perfect-scrollbar/perfect-scrollbar.js') }}"></script>
 <script src="{{ asset('admin/vendor/libs/hammer/hammer.js') }}"></script>
 <script src="{{ asset('admin/vendor/js/menu.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/bs-stepper/bs-stepper.js') }}"></script>
 <script src="{{ asset('admin/vendor/libs/sweetalert2/sweetalert2.js') }}"></script>
-<script src="{{ asset('admin/vendor/libs/select2/select2.js') }}"></script>
-<script src="{{ asset('admin/vendor/libs/flatpickr/flatpickr.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/iziToast/iziToast.js') }}"></script>
 <script src="{{ asset('admin/vendor/libs/datatables-bs5/datatables-bootstrap5.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/select2/select2.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/tagify/tagify.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/bootstrap-select/bootstrap-select.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/moment/moment.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/flatpickr/flatpickr.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/typeahead-js/typeahead.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/bloodhound/bloodhound.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/@form-validation/popular.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/@form-validation/bootstrap5.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/@form-validation/auto-focus.js') }}"></script>
+<script src="{{ asset('admin/vendor/libs/cleave-zen/cleave-zen.js') }}"></script>
 <script src="{{ asset('admin/js/main.js') }}"></script>
 
 {{-- lara-izitoast Flash Notifications --}}
-<script src="{{ asset('js/iziToast.js') }}"></script>
 @includeIf('vendor.lara-izitoast.toast')
 
 <script>
     (function () {
         'use strict';
 
-        // Attach CSRF token to all jQuery AJAX requests
+        // 1. CSRF Token Setup for all jQuery AJAX requests
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
         if (csrfToken && typeof window.jQuery !== 'undefined') {
             window.jQuery.ajaxSetup({
@@ -30,62 +41,834 @@
             });
         }
 
-        // Global Select2 initializer
+        // 2. Toast Display Helper
+        window.displayToast = function (type, options) {
+            if (typeof iziToast === 'undefined') {
+                return;
+            }
+            const opts = Object.assign({
+                position: 'topRight',
+                titleSize: '16',
+                messageSize: '14',
+                titleLineHeight: '20',
+                messageLineHeight: '18'
+            }, options || {});
+            switch (type) {
+                case 'info':
+                    return iziToast.info(opts);
+                case 'success':
+                    return iziToast.success(opts);
+                case 'warning':
+                    return iziToast.warning(opts);
+                case 'error':
+                    return iziToast.error(opts);
+                default:
+                    return iziToast.show(opts);
+            }
+        };
+
+        // 3. Global Select2 Initializer (supports .form-select:not(.no-select2) and .select2)
         window.initSelect2 = function (context = document) {
             if (typeof window.jQuery === 'undefined' || !window.jQuery.fn.select2) {
                 return;
             }
-            window.jQuery(context).find('.select2').each(function () {
-                const $el = window.jQuery(this);
-                if ($el.hasClass('select2-hidden-accessible')) {
-                    return;
-                }
-                $el.select2({
-                    width: '100%',
-                    dropdownParent: $el.closest('.modal').length ? $el.closest('.modal') : $el.parent()
+            window.jQuery(context)
+                .find('.form-select:not(.no-select2), .select2:not(.no-select2)')
+                .each(function () {
+                    const $select = window.jQuery(this);
+                    if ($select.hasClass('select2-hidden-accessible') || $select.closest('.dt-length').length) {
+                        return;
+                    }
+                    if (!$select.parent().hasClass('position-relative')) {
+                        $select.wrap('<div class="position-relative"></div>');
+                    }
+                    const $modal = $select.closest('.modal');
+                    $select.select2({
+                        placeholder: $select.attr('data-placeholder') || '{{ __("Select an option") }}',
+                        dropdownParent: $modal.length ? $modal : $select.parent(),
+                        width: '100%'
+                    });
                 });
+        };
+
+        // 4. Universal Tooltip Initializer
+        window.initAdminTooltips = function () {
+            if (typeof bootstrap === 'undefined' || !bootstrap.Tooltip) {
+                return;
+            }
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.forEach(function (el) {
+                if (!bootstrap.Tooltip.getInstance(el)) {
+                    new bootstrap.Tooltip(el);
+                }
             });
         };
 
-        document.addEventListener('DOMContentLoaded', function () {
+        $(document).ready(function () {
             window.initSelect2();
-        });
+            window.initAdminTooltips();
 
-        // Delegated SweetAlert2 confirmation for destructive forms
-        document.addEventListener('submit', function (event) {
-            const form = event.target.closest('.js-delete-form');
-            if (!form || form.dataset.confirmed === 'true') {
-                return;
-            }
+            // Re-init tooltips when switching stepper steps or tabs
+            $(document).on('click', '.bs-stepper-header .step, [data-bs-toggle="tab"], [data-bs-toggle="pill"]', function () {
+                setTimeout(window.initAdminTooltips, 150);
+            });
 
-            event.preventDefault();
-
-            if (typeof Swal === 'undefined') {
-                if (window.confirm(form.dataset.confirmMessage || '{{ __("Are you sure you want to delete this item?") }}')) {
-                    form.dataset.confirmed = 'true';
-                    form.submit();
+            // 5. Sidebar Menu Path Fallback Activation
+            const currentPath = window.location.pathname.replace(/\/$/, '');
+            $('.menu-inner .menu-link').each(function () {
+                const link = $(this);
+                const href = link.attr('href');
+                if (!href || href === '#' || href.startsWith('javascript:')) {
+                    return;
                 }
-                return;
-            }
-
-            Swal.fire({
-                title: form.dataset.confirmTitle || '{{ __("Are you sure?") }}',
-                text: form.dataset.confirmMessage || '{{ __("This action cannot be undone.") }}',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonText: form.dataset.confirmButton || '{{ __("Yes, delete it!") }}',
-                cancelButtonText: '{{ __("Cancel") }}',
-                customClass: {
-                    confirmButton: 'btn btn-danger me-3',
-                    cancelButton: 'btn btn-label-secondary'
-                },
-                buttonsStyling: false
-            }).then(function (result) {
-                if (result.isConfirmed) {
-                    form.dataset.confirmed = 'true';
-                    form.submit();
+                try {
+                    const linkPath = new URL(href, window.location.origin).pathname.replace(/\/$/, '');
+                    if (currentPath === linkPath || (linkPath !== '' && currentPath.startsWith(linkPath + '/'))) {
+                        const menuItem = link.closest('.menu-item');
+                        menuItem.addClass('active');
+                        link.parents('.menu-sub').each(function () {
+                            $(this).closest('.menu-item').addClass('active open');
+                        });
+                    }
+                } catch (e) {
+                    // Ignore invalid URLs
                 }
             });
+
+            // 6. Unified Server-Side DataTable Engine (.common-datatable)
+            if (typeof DataTable !== 'undefined') {
+                document.querySelectorAll('.common-datatable').forEach(function (datatableElement) {
+                    const columnsJson = datatableElement.dataset.columns || '[]';
+                    const orderJson = datatableElement.dataset.order || '[]';
+
+                    new DataTable(datatableElement, {
+                        ajax: {
+                            url: datatableElement.dataset.url,
+                            method: 'GET',
+                            dataSrc: 'data'
+                        },
+                        columns: JSON.parse(columnsJson),
+                        processing: true,
+                        serverSide: true,
+                        deferRender: true,
+                        searchDelay: 350,
+                        ordering: true,
+                        order: JSON.parse(orderJson),
+                        language: {
+                            search: '{{ __("Search") }}',
+                            searchPlaceholder: '{{ __("Search...") }}',
+                            lengthMenu: '{{ __("Show _MENU_ entries") }}',
+                            info: '{{ __("Showing _START_ to _END_ of _TOTAL_ entries") }}',
+                            infoEmpty: '{{ __("Showing 0 to 0 of 0 entries") }}',
+                            infoFiltered: '{{ __("(filtered from _MAX_ total entries)") }}',
+                            zeroRecords: '{{ __("No matching records found") }}',
+                            emptyTable: '{{ __("No data available in table") }}',
+                            loadingRecords: '{{ __("Loading...") }}',
+                            processing: '{{ __("Processing...") }}',
+                            paginate: {
+                                first: '{{ __("First") }}',
+                                previous: '{{ __("Previous") }}',
+                                next: '{{ __("Next") }}',
+                                last: '{{ __("Last") }}'
+                            }
+                        },
+                        layout: {
+                            topStart: {
+                                rowClass: 'row m-1 my-0 justify-content-center',
+                                features: [{
+                                    buttons: [{
+                                        extend: 'collection',
+                                        className: 'btn btn-label-secondary dropdown-toggle',
+                                        text: `<span class="d-flex align-items-center gap-2">
+                                            <i class="icon-base ti tabler-upload icon-xs"></i>
+                                            <span class="d-none d-sm-inline-block">{{ __("Export") }}</span>
+                                        </span>`,
+                                        buttons: [
+                                            { extend: 'print', text: `<i class="icon-base ti tabler-printer me-1"></i>{{ __("Print") }}`, className: 'dropdown-item' },
+                                            { extend: 'csv', text: `<i class="icon-base ti tabler-file-text me-1"></i>{{ __("CSV") }}`, className: 'dropdown-item' },
+                                            { extend: 'excel', text: `<i class="icon-base ti tabler-file-spreadsheet me-1"></i>{{ __("Excel") }}`, className: 'dropdown-item' },
+                                            { extend: 'pdf', text: `<i class="icon-base ti tabler-file-description me-1"></i>{{ __("PDF") }}`, className: 'dropdown-item' },
+                                            { extend: 'copy', text: `<i class="icon-base ti tabler-copy me-1"></i>{{ __("Copy") }}`, className: 'dropdown-item' }
+                                        ]
+                                    }]
+                                }]
+                            },
+                            topEnd: {
+                                rowClass: 'row m-1 my-0 justify-content-center',
+                                features: [{
+                                    search: {
+                                        placeholder: '{{ __("Search") }}',
+                                        text: '_INPUT_'
+                                    }
+                                }]
+                            },
+                            bottomStart: {
+                                rowClass: 'row mx-3 justify-content-between',
+                                features: ['info']
+                            },
+                            bottomEnd: 'paging'
+                        },
+                        responsive: {
+                            details: {
+                                display: DataTable.Responsive.display.modal({
+                                    header: () => '{{ __("Details") }}'
+                                }),
+                                type: 'column',
+                                renderer: function (api, rowIdx, columns) {
+                                    const rows = columns
+                                        .map(col => col.title ? `<tr data-dt-row="${col.rowIndex}" data-dt-column="${col.columnIndex}"><td>${col.title}:</td><td>${col.data}</td></tr>` : '')
+                                        .join('');
+                                    if (!rows) return false;
+
+                                    const wrapper = document.createElement('div');
+                                    wrapper.classList.add('table-responsive');
+                                    const table = document.createElement('table');
+                                    table.classList.add('table');
+                                    const tbody = document.createElement('tbody');
+                                    tbody.innerHTML = rows;
+                                    table.appendChild(tbody);
+                                    wrapper.appendChild(table);
+                                    return wrapper;
+                                }
+                            }
+                        },
+                        drawCallback: function () {
+                            window.initAdminTooltips();
+                        }
+                    });
+
+                    // Vuexy style adjustments after DataTable initialization
+                    const adjustClasses = [
+                        { selector: '.dt-buttons .btn', remove: 'btn-secondary' },
+                        { selector: '.dt-search .form-control', remove: 'form-control-sm' },
+                        { selector: '.dt-length .form-select', remove: 'form-select-sm', add: 'ms-0' },
+                        { selector: '.dt-length', add: 'mb-md-6 mb-0' },
+                        { selector: '.dt-layout-start', remove: 'justify-content-between', add: 'd-flex gap-md-4 justify-content-md-between justify-content-center gap-2 flex-wrap w-auto pe-0' },
+                        { selector: '.dt-layout-end', remove: 'justify-content-between', add: 'd-flex gap-md-4 justify-content-md-between justify-content-center gap-2 flex-wrap w-auto ps-0' },
+                        { selector: '.dt-buttons', remove: 'mb-4', add: 'd-flex gap-4 mb-md-0 mb-0' },
+                        { selector: '.dt-layout-table', remove: 'row mt-2' },
+                        { selector: '.dt-layout-full', remove: 'col-md col-12', add: 'table-responsive' }
+                    ];
+
+                    setTimeout(function () {
+                        adjustClasses.forEach(function ({ selector, remove, add }) {
+                            document.querySelectorAll(selector).forEach(function (el) {
+                                remove?.split(' ').filter(Boolean).forEach(cls => el.classList.remove(cls));
+                                add?.split(' ').filter(Boolean).forEach(cls => el.classList.add(cls));
+                            });
+                        });
+                    });
+                });
+            }
+
+            // 7. Unified AJAX Form Engine (.common-form) with @form-validation
+            document.querySelectorAll('.common-form').forEach(function (form) {
+                const submitFormAjax = function () {
+                    const submitBtn = $(form).find('button[type="submit"]').first();
+                    const originalBtnHtml = submitBtn.html();
+                    const formData = new FormData(form);
+
+                    $(form).find('.is-invalid').removeClass('is-invalid');
+                    $(form).find('.ajax-invalid-feedback').remove();
+
+                    submitBtn.prop('disabled', true).html(
+                        `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> {{ __('Loading...') }}`
+                    );
+
+                    $.ajax({
+                        url: form.action,
+                        method: form.getAttribute('method') || 'POST',
+                        data: formData,
+                        contentType: false,
+                        processData: false,
+                        headers: {
+                            'Accept': 'application/json'
+                        },
+                        success: function (response) {
+                            const status = response?.status ?? 200;
+                            if (status >= 400) {
+                                window.displayToast('error', {
+                                    message: response?.message || '{{ __("Something went wrong") }}'
+                                });
+                                return;
+                            }
+
+                            window.displayToast('success', {
+                                message: response?.message || '{{ __("Saved successfully") }}'
+                            });
+
+                            if (response?.redirect) {
+                                setTimeout(function () {
+                                    window.location.href = response.redirect;
+                                }, 800);
+                            } else {
+                                const modalEl = $(form).closest('.modal');
+                                if (modalEl.length) {
+                                    modalEl.modal('hide');
+                                }
+                                if ($.fn.DataTable && $('.common-datatable').length) {
+                                    $('.common-datatable').DataTable().ajax.reload(null, false);
+                                }
+                            }
+                        },
+                        error: function (xhr) {
+                            const errors = xhr.responseJSON?.errors;
+                            let firstError = xhr.responseJSON?.message || '{{ __("Something went wrong") }}';
+
+                            if (errors && typeof errors === 'object') {
+                                const entries = Object.entries(errors);
+                                if (entries.length > 0 && Array.isArray(entries[0][1]) && entries[0][1][0]) {
+                                    firstError = entries[0][1][0];
+                                }
+
+                                entries.forEach(function ([field, messages]) {
+                                    const normalized = field.replace(/\..*$/, '');
+                                    const $input = $(form).find(`[name="${field}"], [name="${normalized}"], [name="${normalized}[]"]`).first();
+                                    if ($input.length) {
+                                        $input.addClass('is-invalid');
+                                        const msg = Array.isArray(messages) ? messages[0] : String(messages);
+                                        const $feedback = $('<div class="invalid-feedback d-block ajax-invalid-feedback"></div>').text(msg);
+                                        const $group = $input.closest('.input-group');
+                                        if ($group.length) {
+                                            $group.after($feedback);
+                                        } else {
+                                            $input.after($feedback);
+                                        }
+                                    }
+                                });
+                            }
+
+                            window.displayToast('error', { message: firstError });
+                        },
+                        complete: function () {
+                            submitBtn.prop('disabled', false).html(originalBtnHtml);
+                        }
+                    });
+                };
+
+                if (typeof FormValidation !== 'undefined' && FormValidation.formValidation) {
+                    const validationFields = {};
+
+                    form.querySelectorAll('[name]').forEach(function (input) {
+                        const name = input.name;
+                        const type = input.type;
+                        if (!name || name === '_token' || name === '_method') {
+                            return;
+                        }
+
+                        const validators = {};
+                        if (input.required) {
+                            validators.notEmpty = { message: '{{ __("This field is required") }}' };
+                        }
+                        if (type === 'email') {
+                            validators.emailAddress = { message: '{{ __("Please enter a valid email address") }}' };
+                        }
+                        if (type === 'url') {
+                            validators.uri = { message: '{{ __("Please enter a valid URL") }}' };
+                        }
+                        if (type === 'number') {
+                            validators.numeric = { message: '{{ __("Please enter a valid number") }}' };
+                        }
+                        if (type === 'tel') {
+                            validators.regexp = {
+                                regexp: /^[0-9+\-\s()]*$/,
+                                message: '{{ __("Please enter a valid phone number") }}'
+                            };
+                        }
+                        if (type === 'password' && input.required) {
+                            validators.stringLength = {
+                                min: 6,
+                                message: '{{ __("Password must be at least 6 characters long") }}'
+                            };
+                        }
+
+                        if (Object.keys(validators).length) {
+                            validationFields[name] = { validators };
+                        }
+                    });
+
+                    const fv = FormValidation.formValidation(form, {
+                        fields: validationFields,
+                        plugins: {
+                            trigger: new FormValidation.plugins.Trigger(),
+                            bootstrap5: new FormValidation.plugins.Bootstrap5({
+                                eleValidClass: '',
+                                rowSelector: '.form-control-validation'
+                            }),
+                            submitButton: new FormValidation.plugins.SubmitButton(),
+                            autoFocus: new FormValidation.plugins.AutoFocus()
+                        },
+                        init: function (instance) {
+                            instance.on('plugins.message.placed', function (e) {
+                                const parent = e.element.parentElement;
+                                if (parent && parent.classList.contains('input-group')) {
+                                    parent.insertAdjacentElement('afterend', e.messageElement);
+                                } else if (parent && parent.parentElement && parent.parentElement.classList.contains('custom-option')) {
+                                    e.element.closest('.row')?.insertAdjacentElement('afterend', e.messageElement);
+                                }
+                            });
+                        }
+                    });
+
+                    fv.on('core.form.valid', submitFormAjax);
+                    form.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                    });
+                } else {
+                    form.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        submitFormAjax();
+                    });
+                }
+            });
+
+            // Reset modal .common-form on close
+            $(document).on('hidden.bs.modal', '.modal', function () {
+                const form = $(this).find('.common-form');
+                if (form.length) {
+                    form[0].reset();
+                    form.find('.is-invalid, .is-valid').removeClass('is-invalid is-valid');
+                    form.find('.form-control-validation').removeClass('is-invalid is-valid');
+                    form.find('.invalid-feedback, .valid-feedback, .ajax-invalid-feedback').remove();
+                }
+                $(this).find('.select2-selection').removeClass('is-invalid is-valid');
+                window.initSelect2(this);
+            });
+
+            // 8. Unified SweetAlert2 + AJAX Record Actions (.delete-record, .restore-record, .permanently-delete-record)
+            function bindRecordAction(selector, config) {
+                $(document).on('click', selector, function (e) {
+                    e.preventDefault();
+                    const form = $(this).find('form');
+                    const actionUrl = form.attr('action') || $(this).attr('href');
+                    if (!actionUrl || actionUrl === 'javascript:void(0);') {
+                        return;
+                    }
+                    const methodOverride = form.find('input[name="_method"]').val() || config.defaultMethod;
+
+                    Swal.fire({
+                        title: '{{ __("Are you sure?") }}',
+                        text: config.confirmText,
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: config.confirmButtonText,
+                        cancelButtonText: '{{ __("Cancel") }}',
+                        customClass: {
+                            confirmButton: 'btn btn-primary me-2 waves-effect waves-light',
+                            cancelButton: 'btn btn-label-secondary waves-effect waves-light'
+                        },
+                        buttonsStyling: false
+                    }).then(function (result) {
+                        if (!result.isConfirmed) {
+                            return;
+                        }
+
+                        Swal.fire({
+                            title: config.loadingTitle,
+                            text: '{{ __("Please wait...") }}',
+                            allowOutsideClick: false,
+                            didOpen: () => Swal.showLoading()
+                        });
+
+                        $.ajax({
+                            url: actionUrl,
+                            type: 'POST',
+                            data: {
+                                _token: csrfToken,
+                                _method: methodOverride
+                            },
+                            headers: {
+                                'Accept': 'application/json'
+                            },
+                            success: function (response) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: config.successTitle,
+                                    text: response?.message || config.successTitle,
+                                    customClass: {
+                                        confirmButton: 'btn btn-success waves-effect waves-light'
+                                    }
+                                });
+
+                                if ($.fn.DataTable && $('.common-datatable').length) {
+                                    $('.common-datatable').DataTable().ajax.reload(null, false);
+                                } else if (response?.redirect) {
+                                    window.location.href = response.redirect;
+                                }
+                            },
+                            error: function (xhr) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: '{{ __("Error!") }}',
+                                    text: xhr.responseJSON?.message || '{{ __("Something went wrong") }}',
+                                    customClass: {
+                                        confirmButton: 'btn btn-danger waves-effect waves-light'
+                                    }
+                                });
+                            }
+                        });
+                    });
+                });
+            }
+
+            bindRecordAction('.delete-record', {
+                defaultMethod: 'DELETE',
+                confirmText: '{{ __("This record will be deleted.") }}',
+                confirmButtonText: '{{ __("Yes, delete it!") }}',
+                loadingTitle: '{{ __("Deleting...") }}',
+                successTitle: '{{ __("Deleted!") }}'
+            });
+
+            bindRecordAction('.restore-record', {
+                defaultMethod: 'POST',
+                confirmText: '{{ __("This record will be restored.") }}',
+                confirmButtonText: '{{ __("Yes, restore it!") }}',
+                loadingTitle: '{{ __("Restoring...") }}',
+                successTitle: '{{ __("Restored!") }}'
+            });
+
+            bindRecordAction('.permanently-delete-record', {
+                defaultMethod: 'DELETE',
+                confirmText: '{{ __("This record will be permanently deleted.") }}',
+                confirmButtonText: '{{ __("Yes, delete permanently!") }}',
+                loadingTitle: '{{ __("Deleting...") }}',
+                successTitle: '{{ __("Deleted!") }}'
+            });
+
+            bindRecordAction('.ajax-record-action', {
+                defaultMethod: 'POST',
+                confirmText: '{{ __("Do you want to perform this action?") }}',
+                confirmButtonText: '{{ __("Yes, proceed!") }}',
+                loadingTitle: '{{ __("Processing...") }}',
+                successTitle: '{{ __("Updated!") }}'
+            });
+
+            // 9. Backwards-compatible SweetAlert2 confirmation for .js-delete-form
+            document.addEventListener('submit', function (event) {
+                const form = event.target.closest('.js-delete-form');
+                if (!form || form.dataset.confirmed === 'true') {
+                    return;
+                }
+
+                event.preventDefault();
+
+                if (typeof Swal === 'undefined') {
+                    if (window.confirm(form.dataset.confirmMessage || '{{ __("Are you sure you want to delete this item?") }}')) {
+                        form.dataset.confirmed = 'true';
+                        form.submit();
+                    }
+                    return;
+                }
+
+                Swal.fire({
+                    title: form.dataset.confirmTitle || '{{ __("Are you sure?") }}',
+                    text: form.dataset.confirmMessage || '{{ __("This action cannot be undone.") }}',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: form.dataset.confirmButton || '{{ __("Yes, delete it!") }}',
+                    cancelButtonText: '{{ __("Cancel") }}',
+                    customClass: {
+                        confirmButton: 'btn btn-danger me-3',
+                        cancelButton: 'btn btn-label-secondary'
+                    },
+                    buttonsStyling: false
+                }).then(function (result) {
+                    if (result.isConfirmed) {
+                        form.dataset.confirmed = 'true';
+                        form.submit();
+                    }
+                });
+            });
+
+            // 10. Tagify Auto-Initialization
+            if (typeof Tagify !== 'undefined') {
+                document.querySelectorAll('.tagify').forEach(function (el) {
+                    if (!el.classList.contains('tagify--initialized')) {
+                        el.classList.add('tagify--initialized');
+                        new Tagify(el);
+                    }
+                });
+            }
+
+            // 11. Universal Password Visibility Toggle
+            $(document).on('click', '.form-password-toggle .input-group-text, .toggle-password-visibility', function (e) {
+                e.preventDefault();
+                const trigger = $(this);
+                const container = trigger.closest('.input-group, .form-password-toggle');
+                const input = container.find('input[type="password"], input[data-password-revealed="true"]');
+                const icon = trigger.find('i').length ? trigger.find('i') : (trigger.is('i') ? trigger : null);
+
+                if (!input.length || !icon || !icon.length) {
+                    return;
+                }
+
+                if (input.attr('type') === 'password') {
+                    input.attr('type', 'text').attr('data-password-revealed', 'true');
+                    icon.removeClass('tabler-eye-off').addClass('tabler-eye');
+                } else {
+                    input.attr('type', 'password').removeAttr('data-password-revealed');
+                    icon.removeClass('tabler-eye').addClass('tabler-eye-off');
+                }
+            });
+
+            // 12. Global Live Search (Algolia Autocomplete)
+            initAdminGlobalSearch();
         });
+
+        function initAdminGlobalSearch() {
+            const searchContainer = document.getElementById('adminGlobalSearch');
+            if (!searchContainer || typeof autocomplete !== 'function') {
+                return;
+            }
+
+            @if (\Illuminate\Support\Facades\Route::has('admin.global-search'))
+                const searchEndpoint = @json(route('admin.global-search'));
+            @else
+                return;
+            @endif
+
+            let defaultSuggestions = {};
+            let localNavigation = [];
+            const searchCache = new Map();
+            const MAX_CACHE_ENTRIES = 50;
+            let debounceTimer = null;
+            let activeAbortController = null;
+            let pendingQuery = null;
+            let pendingPromise = null;
+            let pendingResolve = null;
+
+            fetch(searchEndpoint, { headers: { 'Accept': 'application/json' } })
+                .then(response => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+                .then(payload => {
+                    defaultSuggestions = payload.suggestions || {};
+                    localNavigation = payload.navigation || [];
+                })
+                .catch(error => console.error('Failed to load global search suggestions:', error));
+
+            const getLocalPages = (query) => {
+                const needle = (query || '').trim().toLowerCase();
+                if (!needle || localNavigation.length === 0) {
+                    return null;
+                }
+                return localNavigation
+                    .filter(item => `${item.name} ${item.subtitle || ''} ${item.keywords || ''}`.toLowerCase().includes(needle))
+                    .slice(0, 6);
+            };
+
+            const fetchLiveResults = (query) => {
+                const trimmed = (query || '').trim();
+                if (!trimmed || trimmed.length < 2) {
+                    return Promise.resolve({});
+                }
+
+                const cacheKey = trimmed.toLowerCase();
+                if (searchCache.has(cacheKey)) {
+                    return Promise.resolve(searchCache.get(cacheKey));
+                }
+
+                if (pendingQuery === cacheKey && pendingPromise) {
+                    return pendingPromise;
+                }
+
+                if (debounceTimer) clearTimeout(debounceTimer);
+                if (pendingResolve) {
+                    pendingResolve({});
+                    pendingResolve = null;
+                }
+                if (activeAbortController) {
+                    activeAbortController.abort();
+                }
+
+                pendingQuery = cacheKey;
+                pendingPromise = new Promise((resolve) => {
+                    pendingResolve = resolve;
+                    debounceTimer = setTimeout(() => {
+                        activeAbortController = new AbortController();
+                        fetch(`${searchEndpoint}?q=${encodeURIComponent(trimmed)}`, {
+                            headers: { 'Accept': 'application/json' },
+                            signal: activeAbortController.signal
+                        })
+                            .then(response => response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`)))
+                            .then(payload => {
+                                const results = payload.results || {};
+                                if (searchCache.size >= MAX_CACHE_ENTRIES) {
+                                    const oldestKey = searchCache.keys().next().value;
+                                    searchCache.delete(oldestKey);
+                                }
+                                searchCache.set(cacheKey, results);
+                                resolve(results);
+                            })
+                            .catch(() => resolve({}))
+                            .finally(() => {
+                                if (pendingQuery === cacheKey) {
+                                    pendingQuery = null;
+                                    pendingPromise = null;
+                                    pendingResolve = null;
+                                }
+                            });
+                    }, 150);
+                });
+
+                return pendingPromise;
+            };
+
+            const pagesSource = {
+                sourceId: 'global-pages',
+                async getItems({ query }) {
+                    const instantPages = getLocalPages(query);
+                    if (instantPages !== null) {
+                        return instantPages;
+                    }
+                    const results = await fetchLiveResults(query);
+                    return results.pages || [];
+                },
+                getItemUrl({ item }) {
+                    return item.url;
+                },
+                templates: {
+                    header({ items, html }) {
+                        return items.length === 0 ? null : html`<span class="search-headings">{{ __('Pages & Navigation') }}</span>`;
+                    },
+                    item({ item, html }) {
+                        return html`
+                            <a href="${item.url}" class="d-flex justify-content-between align-items-center py-2 px-4">
+                                <div class="d-flex align-items-center">
+                                    <span class="item-wrapper me-2"><i class="icon-base ti ${item.icon || 'tabler-file'}"></i></span>
+                                    <div>
+                                        <div class="fw-medium text-heading">${item.name}</div>
+                                        ${item.subtitle ? html`<small class="text-body-secondary">${item.subtitle}</small>` : ''}
+                                    </div>
+                                </div>
+                                <i class="icon-base ti tabler-arrow-right text-body-secondary"></i>
+                            </a>
+                        `;
+                    }
+                }
+            };
+
+            const usersSource = {
+                sourceId: 'global-users',
+                async getItems({ query }) {
+                    const results = await fetchLiveResults(query);
+                    return results.users || [];
+                },
+                getItemUrl({ item }) {
+                    return item.url;
+                },
+                templates: {
+                    header({ items, html }) {
+                        return items.length === 0 ? null : html`<span class="search-headings">{{ __('Users') }}</span>`;
+                    },
+                    item({ item, html }) {
+                        return html`
+                            <a href="${item.url}" class="d-flex align-items-center py-2 px-4">
+                                <div class="avatar me-2">
+                                    <img src="${item.avatar}" alt="${item.name}" class="rounded-circle object-fit-cover" width="32" height="32" />
+                                </div>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-0">${item.name}</h6>
+                                    <small class="text-body-secondary">${item.subtitle}</small>
+                                </div>
+                            </a>
+                        `;
+                    }
+                }
+            };
+
+            autocomplete({
+                container: '#adminGlobalSearch',
+                placeholder: '{{ __("Search") }} [CTRL + K]',
+                openOnFocus: true,
+                classNames: {
+                    detachedContainer: 'd-flex flex-column',
+                    detachedFormContainer: 'd-flex align-items-center justify-content-between border-bottom',
+                    form: 'd-flex align-items-center',
+                    input: 'search-control border-none',
+                    detachedCancelButton: 'btn-search-close',
+                    panel: 'flex-grow content-wrapper overflow-hidden position-relative',
+                    panelLayout: 'h-100',
+                    clearButton: 'd-none',
+                    item: 'd-block'
+                },
+                onStateChange({ state, setQuery }) {
+                    if (state.isOpen) {
+                        document.body.style.overflow = 'hidden';
+                        document.body.style.paddingRight = 'var(--bs-scrollbar-width)';
+                        const cancelBtn = document.querySelector('.aa-DetachedCancelButton');
+                        if (cancelBtn) {
+                            cancelBtn.innerHTML = '<span class="text-body-secondary">[esc]</span> <span class="icon-base icon-md ti tabler-x text-heading"></span>';
+                        }
+                        if (!window.autoCompletePS && typeof PerfectScrollbar !== 'undefined') {
+                            const panel = document.querySelector('.aa-Panel');
+                            if (panel) {
+                                window.autoCompletePS = new PerfectScrollbar(panel);
+                            }
+                        }
+                    } else {
+                        if (state.status === 'idle' && state.query) {
+                            setQuery('');
+                        }
+                        document.body.style.overflow = 'auto';
+                        document.body.style.paddingRight = '';
+                    }
+                },
+                render({ sections, render, html, children, state }, root) {
+                    if (state.query) {
+                        if (sections && sections.length) {
+                            render(children, root);
+                            window.autoCompletePS?.update();
+                        } else if (state.status === 'loading' || state.status === 'stalled' || pendingPromise !== null) {
+                            render(html`
+                                <div class="search-no-results-wrapper">
+                                    <div class="d-flex justify-content-center align-items-center h-100">
+                                        <div class="text-center text-heading">
+                                            <div class="spinner-border text-primary" role="status">
+                                                <span class="visually-hidden">{{ __('Searching...') }}</span>
+                                            </div>
+                                            <h6 class="mt-3 text-body-secondary">{{ __('Searching...') }}</h6>
+                                        </div>
+                                    </div>
+                                </div>
+                            `, root);
+                        } else {
+                            render(html`
+                                <div class="search-no-results-wrapper">
+                                    <div class="d-flex justify-content-center align-items-center h-100">
+                                        <div class="text-center text-heading">
+                                            <i class="icon-base ti tabler-search-off fs-1 text-body-secondary"></i>
+                                            <h5 class="mt-2">{{ __('No results found') }}</h5>
+                                        </div>
+                                    </div>
+                                </div>
+                            `, root);
+                        }
+                        return;
+                    }
+
+                    render(html`
+                        <div class="p-5 p-lg-12">
+                            <div class="row g-4">
+                                ${Object.entries(defaultSuggestions).map(([section, items]) => html`
+                                    <div class="col-md-6 suggestion-section">
+                                        <p class="search-headings mb-2">${section}</p>
+                                        <div class="suggestion-items">
+                                            ${items.map(item => html`
+                                                <a href="${item.url}" class="suggestion-item d-flex align-items-center">
+                                                    <i class="icon-base ti ${item.icon || 'tabler-file'}"></i>
+                                                    <span>${item.name}</span>
+                                                </a>
+                                            `)}
+                                        </div>
+                                    </div>
+                                `)}
+                            </div>
+                        </div>
+                    `, root);
+                },
+                getSources() {
+                    return [pagesSource, usersSource];
+                }
+            });
+        }
     })();
 </script>

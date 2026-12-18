@@ -10,35 +10,25 @@ use App\Http\Requests\Admin\StoreRoleRequest;
 use App\Http\Requests\Admin\UpdateRoleRequest;
 use App\Models\Role;
 {{ROLE_GROUP_MODEL_IMPORT}}
+use App\Support\Datatable\ServerSideDatatable;
+use App\View\Components\Actions;
+use App\View\Components\PermissionsViewModal;
+use App\View\Components\StatusBadge;
+use App\View\Components\TotalUsers;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class RoleController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $search = trim((string) $request->query('search', ''));
-        $roleGroupId = $request->query('role_group_id');
-
-        $roles = Role::query()
-            ->withCount('users')
-            {{ROLE_EAGER_LOAD}}
-            ->when($search !== '', static function ($query) use ($search): void {
-                $query->where(static function ($q) use ($search): void {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('slug', 'like', "%{$search}%");
-                });
-            })
-            {{ROLE_GROUP_FILTER}}
-            ->latest('id')
-            ->paginate(15)
-            ->withQueryString();
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
 
         return view('admin.pages.roles.index', [
-            'roles' => $roles,
-            'search' => $search,
-            'roleGroupId' => $roleGroupId,
             {{ROLE_GROUPS_VIEW_DATA}}
         ]);
     }
@@ -52,11 +42,21 @@ class RoleController extends Controller
         ]);
     }
 
-    public function store(StoreRoleRequest $request, SaveRoleAction $action): RedirectResponse
+    public function store(StoreRoleRequest $request, SaveRoleAction $action): RedirectResponse|JsonResponse
     {
         $action->execute($request->validated());
 
-        notify()->success(__('Role created successfully.'), __('Success'));
+        $message = __('Role created successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.roles.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.roles.index');
     }
@@ -70,27 +70,127 @@ class RoleController extends Controller
         ]);
     }
 
-    public function update(UpdateRoleRequest $request, Role $role, SaveRoleAction $action): RedirectResponse
+    public function update(UpdateRoleRequest $request, Role $role, SaveRoleAction $action): RedirectResponse|JsonResponse
     {
         $action->execute($request->validated(), $role);
 
-        notify()->success(__('Role updated successfully.'), __('Success'));
+        $message = __('Role updated successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.roles.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.roles.index');
     }
 
-    public function destroy(Role $role): RedirectResponse
+    public function destroy(Request $request, Role $role): RedirectResponse|JsonResponse
     {
         if ($role->is_system) {
-            notify()->error(__('System roles cannot be deleted.'), __('Error'));
+            $message = __('System roles cannot be deleted.');
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 403,
+                    'message' => $message,
+                ], 403);
+            }
+
+            notify()->error($message, __('Error'));
 
             return back();
         }
 
         $role->delete();
 
-        notify()->success(__('Role deleted successfully.'), __('Success'));
+        $message = __('Role deleted successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.roles.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.roles.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $isTierFour = config('kit.tier') === 'tier-4';
+        $roleGroupId = $request->query('role_group_id');
+
+        $query = Role::query()
+            {{ROLE_EAGER_LOAD}}
+            {{ROLE_GROUP_FILTER}};
+
+        $orderable = [0 => 'name'];
+        if ($isTierFour) {
+            $orderable[4] = 'status';
+        } else {
+            $orderable[3] = 'status';
+        }
+
+        return ServerSideDatatable::make(
+            $request,
+            $query,
+            [
+                'with' => $isTierFour ? ['users', 'group'] : ['users'],
+                'withCount' => ['users'],
+                'searchable' => ['name', 'slug'],
+                'orderable' => $orderable,
+                'defaultOrder' => [
+                    'column' => 'name',
+                    'dir' => 'asc',
+                ],
+            ],
+            function (Role $role) use ($request, $isTierFour): array {
+                $canEdit = $request->user()?->can('roles.edit') ?? false;
+                $canDelete = ($request->user()?->can('roles.delete') ?? false) && ! $role->is_system;
+
+                $nameHtml = '<div class="d-flex flex-column">'
+                    .'<div class="d-flex align-items-center gap-2">'
+                    .'<span class="fw-medium text-heading">'.e((string) $role->name).'</span>'
+                    .($role->is_system ? '<span class="badge bg-label-warning">'.__('System').'</span>' : '')
+                    .'</div>'
+                    .'<small class="text-body-secondary"><code>'.e((string) $role->slug).'</code></small>'
+                    .'</div>';
+
+                $groupHtml = $isTierFour
+                    ? '<span class="badge bg-label-info">'.e((string) ($role->group?->name ?? '-')).'</span>'
+                    : '';
+
+                return [
+                    'name' => $nameHtml,
+                    'group_cell' => $groupHtml,
+                    'total_users' => (new TotalUsers($role))->render()->render(),
+                    'permission_view' => (new PermissionsViewModal($role))->render()->render(),
+                    'status' => (new StatusBadge((string) ($role->status ?? 'active')))->render()->render(),
+                    'actions' => (new Actions([
+                        'model' => $role,
+                        'resource' => 'admin.roles',
+                        'permission_prefix' => 'roles',
+                        'buttons' => [
+                            'basic' => [
+                                'view' => false,
+                                'edit' => $canEdit,
+                                'delete' => $canDelete,
+                            ],
+                        ],
+                    ]))->render()->render(),
+                ];
+            }
+        );
     }
 }

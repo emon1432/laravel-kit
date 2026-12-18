@@ -1,40 +1,80 @@
 @extends('admin.layouts.app')
 
-@section('title', __('System Settings').' - '.config('app.name'))
+@section('title', __('System Settings'))
 @section('page_title', __('System Settings'))
 
 @section('content')
-    <div class="card">
-        <div class="card-header">
-            <ul class="nav nav-tabs card-header-tabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-general" role="tab">
-                        <i class="icon-base ti tabler-settings me-1"></i> {{ __('General') }}
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-contact" role="tab">
-                        <i class="icon-base ti tabler-address-book me-1"></i> {{ __('Contact & Social') }}
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-seo" role="tab">
-                        <i class="icon-base ti tabler-world-search me-1"></i> {{ __('SEO') }}
-                    </button>
-                </li>
-            </ul>
-        </div>
+    @php
+        $logoUrl = ! empty($settings['site_logo']) ? asset('storage/'.$settings['site_logo']) : null;
+        $faviconUrl = ! empty($settings['site_favicon']) ? asset('storage/'.$settings['site_favicon']) : null;
+    @endphp
 
-        <form method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data">
-            @csrf
-            @method('PUT')
+    <div class="col-12">
+        <div class="bs-stepper vertical wizard-modern wizard-modern-vertical-icons-example mt-2">
+            <div class="bs-stepper-header">
+                <div class="step active" data-target="#step-general">
+                    <button type="button" class="step-trigger">
+                        <span class="bs-stepper-circle">
+                            <i class="icon-base ti tabler-settings icon-md"></i>
+                        </span>
+                        <span class="bs-stepper-label">
+                            <span class="bs-stepper-title">{{ __('General Settings') }}</span>
+                            <span class="bs-stepper-subtitle">{{ __('Brand, logo & identity') }}</span>
+                        </span>
+                    </button>
+                </div>
 
-            <div class="card-body">
-                <div class="tab-content p-0">
-                    {{-- General --}}
-                    <div class="tab-pane fade show active" id="tab-general" role="tabpanel">
-                        <div class="row g-4">
-                            <div class="col-md-6">
+                <div class="step" data-target="#step-contact">
+                    <button type="button" class="step-trigger">
+                        <span class="bs-stepper-circle">
+                            <i class="icon-base ti tabler-address-book icon-md"></i>
+                        </span>
+                        <span class="bs-stepper-label">
+                            <span class="bs-stepper-title">{{ __('Contact & Social') }}</span>
+                            <span class="bs-stepper-subtitle">{{ __('Support & social links') }}</span>
+                        </span>
+                    </button>
+                </div>
+
+                <div class="step" data-target="#step-seo">
+                    <button type="button" class="step-trigger">
+                        <span class="bs-stepper-circle">
+                            <i class="icon-base ti tabler-world-search icon-md"></i>
+                        </span>
+                        <span class="bs-stepper-label">
+                            <span class="bs-stepper-title">{{ __('SEO & Meta') }}</span>
+                            <span class="bs-stepper-subtitle">{{ __('Search engine metadata') }}</span>
+                        </span>
+                    </button>
+                </div>
+
+                <div class="step" data-target="#step-utilities">
+                    <button type="button" class="step-trigger">
+                        <span class="bs-stepper-circle">
+                            <i class="icon-base ti tabler-server-cog icon-md"></i>
+                        </span>
+                        <span class="bs-stepper-label">
+                            <span class="bs-stepper-title">{{ __('System Utilities') }}</span>
+                            <span class="bs-stepper-subtitle">{{ __('Cache & environment') }}</span>
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bs-stepper-content">
+                <form class="common-form" method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data">
+                    @csrf
+                    @method('PUT')
+
+                    {{-- Step 1: General Settings --}}
+                    <div id="step-general" class="content active dstepper-block">
+                        <div class="content-header mb-4">
+                            <h6 class="mb-0 fw-bold">{{ __('General Settings') }}</h6>
+                            <small class="text-body-secondary">{{ __('Configure core application identity, logo, and favicon.') }}</small>
+                        </div>
+
+                        <div class="row g-6">
+                            <div class="col-md-6 form-control-validation">
                                 <label for="site_name" class="form-label">{{ __('Site Name') }} <span class="text-danger">*</span></label>
                                 <input
                                     type="text"
@@ -49,7 +89,7 @@
                                 @enderror
                             </div>
 
-                            <div class="col-md-6">
+                            <div class="col-md-6 form-control-validation">
                                 <label for="site_tagline" class="form-label">{{ __('Tagline') }}</label>
                                 <input
                                     type="text"
@@ -57,84 +97,112 @@
                                     name="site_tagline"
                                     value="{{ old('site_tagline', $settings['site_tagline'] ?? '') }}"
                                     class="form-control @error('site_tagline') is-invalid @enderror"
+                                    placeholder="{{ __('Short application description') }}"
                                 />
                                 @error('site_tagline')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
 
-                            <div class="col-md-6">
+                            <div class="col-md-6 form-control-validation">
                                 <label for="site_logo" class="form-label">{{ __('Site Logo') }}</label>
-                                <input
-                                    type="file"
-                                    id="site_logo"
-                                    name="site_logo"
-                                    class="form-control @error('site_logo') is-invalid @enderror"
-                                    accept="image/*"
-                                />
-                                @if (! empty($settings['site_logo']))
-                                    <div class="mt-2">
-                                        <img src="{{ asset('storage/'.$settings['site_logo']) }}" alt="Site Logo" height="40" />
+                                <div class="d-flex align-items-center gap-3">
+                                    @if ($logoUrl)
+                                        <img id="logo_preview" src="{{ $logoUrl }}" alt="Site Logo" class="rounded border p-1 bg-white" height="48" style="max-width: 110px; object-fit: contain;" />
+                                    @else
+                                        <img id="logo_preview" src="{{ asset('admin/img/avatars/default.png') }}" alt="Site Logo" class="rounded border p-1 d-none" height="48" style="max-width: 110px; object-fit: contain;" />
+                                    @endif
+                                    <div class="flex-grow-1">
+                                        <input
+                                            type="file"
+                                            id="site_logo"
+                                            name="site_logo"
+                                            class="form-control @error('site_logo') is-invalid @enderror"
+                                            accept="image/*"
+                                            onchange="if (this.files && this.files[0]) { const el = document.getElementById('logo_preview'); el.src = window.URL.createObjectURL(this.files[0]); el.classList.remove('d-none'); }"
+                                        />
+                                        <small class="text-body-secondary d-block mt-1">{{ __('PNG, JPG, WebP or SVG. Max 2MB.') }}</small>
                                     </div>
-                                @endif
+                                </div>
                                 @error('site_logo')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
                             </div>
 
-                            <div class="col-md-6">
+                            <div class="col-md-6 form-control-validation">
                                 <label for="site_favicon" class="form-label">{{ __('Favicon') }}</label>
-                                <input
-                                    type="file"
-                                    id="site_favicon"
-                                    name="site_favicon"
-                                    class="form-control @error('site_favicon') is-invalid @enderror"
-                                    accept="image/*"
-                                />
-                                @if (! empty($settings['site_favicon']))
-                                    <div class="mt-2">
-                                        <img src="{{ asset('storage/'.$settings['site_favicon']) }}" alt="Favicon" height="32" />
+                                <div class="d-flex align-items-center gap-3">
+                                    @if ($faviconUrl)
+                                        <img id="favicon_preview" src="{{ $faviconUrl }}" alt="Favicon" class="rounded border p-1 bg-white" width="42" height="42" style="object-fit: contain;" />
+                                    @else
+                                        <img id="favicon_preview" src="{{ asset('admin/img/favicon/favicon.ico') }}" alt="Favicon" class="rounded border p-1" width="42" height="42" style="object-fit: contain;" />
+                                    @endif
+                                    <div class="flex-grow-1">
+                                        <input
+                                            type="file"
+                                            id="site_favicon"
+                                            name="site_favicon"
+                                            class="form-control @error('site_favicon') is-invalid @enderror"
+                                            accept="image/*"
+                                            onchange="if (this.files && this.files[0]) { document.getElementById('favicon_preview').src = window.URL.createObjectURL(this.files[0]); }"
+                                        />
+                                        <small class="text-body-secondary d-block mt-1">{{ __('ICO, PNG, SVG or WebP. Max 1MB.') }}</small>
                                     </div>
-                                @endif
+                                </div>
                                 @error('site_favicon')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
+                            </div>
+
+                            <div class="col-12 d-flex justify-content-end gap-2 pt-3 border-top">
+                                <x-form-action-button :resource="'admin.settings'" :permissionPrefix="'settings'" :action="'edit'" :type="'page'" :cancelUrl="route('admin.dashboard')" />
                             </div>
                         </div>
                     </div>
 
-                    {{-- Contact & Social --}}
-                    <div class="tab-pane fade" id="tab-contact" role="tabpanel">
-                        <div class="row g-4">
-                            <div class="col-md-6">
+                    {{-- Step 2: Contact & Social --}}
+                    <div id="step-contact" class="content">
+                        <div class="content-header mb-4">
+                            <h6 class="mb-0 fw-bold">{{ __('Contact & Social') }}</h6>
+                            <small class="text-body-secondary">{{ __('Public support contact details and social media URLs.') }}</small>
+                        </div>
+
+                        <div class="row g-6">
+                            <div class="col-md-6 form-control-validation">
                                 <label for="contact_email" class="form-label">{{ __('Contact Email') }}</label>
-                                <input
-                                    type="email"
-                                    id="contact_email"
-                                    name="contact_email"
-                                    value="{{ old('contact_email', $settings['contact_email'] ?? '') }}"
-                                    class="form-control @error('contact_email') is-invalid @enderror"
-                                />
+                                <div class="input-group input-group-merge">
+                                    <span class="input-group-text"><i class="icon-base ti tabler-mail"></i></span>
+                                    <input
+                                        type="email"
+                                        id="contact_email"
+                                        name="contact_email"
+                                        value="{{ old('contact_email', $settings['contact_email'] ?? '') }}"
+                                        class="form-control @error('contact_email') is-invalid @enderror"
+                                    />
+                                </div>
                                 @error('contact_email')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
                             </div>
 
-                            <div class="col-md-6">
+                            <div class="col-md-6 form-control-validation">
                                 <label for="contact_phone" class="form-label">{{ __('Contact Phone') }}</label>
-                                <input
-                                    type="text"
-                                    id="contact_phone"
-                                    name="contact_phone"
-                                    value="{{ old('contact_phone', $settings['contact_phone'] ?? '') }}"
-                                    class="form-control @error('contact_phone') is-invalid @enderror"
-                                />
+                                <div class="input-group input-group-merge">
+                                    <span class="input-group-text"><i class="icon-base ti tabler-phone"></i></span>
+                                    <input
+                                        type="text"
+                                        id="contact_phone"
+                                        name="contact_phone"
+                                        value="{{ old('contact_phone', $settings['contact_phone'] ?? '') }}"
+                                        class="form-control @error('contact_phone') is-invalid @enderror"
+                                    />
+                                </div>
                                 @error('contact_phone')
-                                    <div class="invalid-feedback">{{ $message }}</div>
+                                    <div class="invalid-feedback d-block">{{ $message }}</div>
                                 @enderror
                             </div>
 
-                            <div class="col-12">
+                            <div class="col-12 form-control-validation">
                                 <label for="contact_address" class="form-label">{{ __('Address') }}</label>
                                 <textarea
                                     id="contact_address"
@@ -147,7 +215,7 @@
                                 @enderror
                             </div>
 
-                            <div class="col-md-4">
+                            <div class="col-md-4 form-control-validation">
                                 <label for="facebook_url" class="form-label">{{ __('Facebook URL') }}</label>
                                 <input
                                     type="url"
@@ -161,7 +229,7 @@
                                 @enderror
                             </div>
 
-                            <div class="col-md-4">
+                            <div class="col-md-4 form-control-validation">
                                 <label for="twitter_url" class="form-label">{{ __('Twitter / X URL') }}</label>
                                 <input
                                     type="url"
@@ -175,7 +243,7 @@
                                 @enderror
                             </div>
 
-                            <div class="col-md-4">
+                            <div class="col-md-4 form-control-validation">
                                 <label for="linkedin_url" class="form-label">{{ __('LinkedIn URL') }}</label>
                                 <input
                                     type="url"
@@ -188,13 +256,22 @@
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
+
+                            <div class="col-12 d-flex justify-content-end gap-2 pt-3 border-top">
+                                <x-form-action-button :resource="'admin.settings'" :permissionPrefix="'settings'" :action="'edit'" :type="'page'" :cancelUrl="route('admin.dashboard')" />
+                            </div>
                         </div>
                     </div>
 
-                    {{-- SEO --}}
-                    <div class="tab-pane fade" id="tab-seo" role="tabpanel">
-                        <div class="row g-4">
-                            <div class="col-12">
+                    {{-- Step 3: SEO & Meta --}}
+                    <div id="step-seo" class="content">
+                        <div class="content-header mb-4">
+                            <h6 class="mb-0 fw-bold">{{ __('SEO & Meta') }}</h6>
+                            <small class="text-body-secondary">{{ __('Default search engine optimization tags for public pages.') }}</small>
+                        </div>
+
+                        <div class="row g-6">
+                            <div class="col-12 form-control-validation">
                                 <label for="meta_title" class="form-label">{{ __('Meta Title') }}</label>
                                 <input
                                     type="text"
@@ -208,7 +285,7 @@
                                 @enderror
                             </div>
 
-                            <div class="col-12">
+                            <div class="col-12 form-control-validation">
                                 <label for="meta_description" class="form-label">{{ __('Meta Description') }}</label>
                                 <textarea
                                     id="meta_description"
@@ -221,28 +298,107 @@
                                 @enderror
                             </div>
 
-                            <div class="col-12">
+                            <div class="col-12 form-control-validation">
                                 <label for="meta_keywords" class="form-label">{{ __('Meta Keywords') }}</label>
                                 <input
                                     type="text"
                                     id="meta_keywords"
                                     name="meta_keywords"
                                     value="{{ old('meta_keywords', $settings['meta_keywords'] ?? '') }}"
-                                    class="form-control @error('meta_keywords') is-invalid @enderror"
-                                    placeholder="laravel, ecommerce, business"
+                                    class="form-control tagify @error('meta_keywords') is-invalid @enderror"
+                                    placeholder="laravel, business, admin"
                                 />
                                 @error('meta_keywords')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
                             </div>
+
+                            <div class="col-12 d-flex justify-content-end gap-2 pt-3 border-top">
+                                <x-form-action-button :resource="'admin.settings'" :permissionPrefix="'settings'" :action="'edit'" :type="'page'" :cancelUrl="route('admin.dashboard')" />
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                {{-- Step 4: System Utilities --}}
+                <div id="step-utilities" class="content">
+                    <div class="content-header mb-4">
+                        <h6 class="mb-0 fw-bold">{{ __('System & Maintenance Utilities') }}</h6>
+                        <small class="text-body-secondary">{{ __('Quick administrative maintenance actions and runtime environment details.') }}</small>
+                    </div>
+
+                    <div class="row g-4">
+                        @if (\Illuminate\Support\Facades\Route::has('admin.clear-cache'))
+                            <div class="col-md-6">
+                                <div class="card h-100 border shadow-none bg-lighter rounded-3">
+                                    <div class="card-body d-flex flex-column justify-content-between p-4">
+                                        <div>
+                                            <div class="d-flex align-items-center gap-3 mb-2">
+                                                <div class="avatar avatar-sm flex-shrink-0">
+                                                    <span class="avatar-initial rounded bg-label-primary">
+                                                        <i class="icon-base ti tabler-refresh icon-20px"></i>
+                                                    </span>
+                                                </div>
+                                                <h6 class="mb-0 fw-bold">{{ __('Clear System Cache') }}</h6>
+                                            </div>
+                                            <p class="text-body-secondary small mb-3">
+                                                {{ __('Clears compiled views, route cache, config cache, and application cache.') }}
+                                            </p>
+                                        </div>
+                                        <a href="{{ route('admin.clear-cache') }}" class="btn btn-sm btn-primary w-100 d-flex align-items-center justify-content-center gap-1">
+                                            <i class="icon-base ti tabler-refresh icon-xs"></i>
+                                            <span>{{ __('Clear Cache Now') }}</span>
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
+                        <div class="col-md-6">
+                            <div class="card h-100 border shadow-none bg-lighter rounded-3">
+                                <div class="card-body p-4">
+                                    <div class="d-flex align-items-center gap-3 mb-3">
+                                        <div class="avatar avatar-sm flex-shrink-0">
+                                            <span class="avatar-initial rounded bg-label-info">
+                                                <i class="icon-base ti tabler-info-circle icon-20px"></i>
+                                            </span>
+                                        </div>
+                                        <h6 class="mb-0 fw-bold">{{ __('Runtime Environment') }}</h6>
+                                    </div>
+                                    <ul class="list-unstyled mb-0 small d-flex flex-column gap-2">
+                                        <li class="d-flex justify-content-between">
+                                            <span class="text-body-secondary">{{ __('Laravel Version') }}</span>
+                                            <span class="fw-medium">{{ app()->version() }}</span>
+                                        </li>
+                                        <li class="d-flex justify-content-between">
+                                            <span class="text-body-secondary">{{ __('PHP Version') }}</span>
+                                            <span class="fw-medium">{{ PHP_VERSION }}</span>
+                                        </li>
+                                        <li class="d-flex justify-content-between">
+                                            <span class="text-body-secondary">{{ __('Access Tier') }}</span>
+                                            <span class="badge bg-label-primary">{{ strtoupper((string) config('kit.tier', 'tier-1')) }}</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-
-            <div class="card-footer border-top">
-                <button type="submit" class="btn btn-primary">{{ __('Save Settings') }}</button>
-            </div>
-        </form>
+        </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script>
+        $(document).ready(function () {
+            const wizardEl = document.querySelector('.wizard-modern-vertical-icons-example');
+            if (wizardEl && typeof Stepper !== 'undefined') {
+                new Stepper(wizardEl, { linear: false });
+                $('.bs-stepper-header .step').on('click', function () {
+                    $('.bs-stepper-header .step.crossed').removeClass('crossed');
+                });
+            }
+        });
+    </script>
+@endpush

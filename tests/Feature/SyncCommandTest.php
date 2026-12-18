@@ -82,10 +82,12 @@ it('re-syncs Blade views and clears compiled views with kit:sync --views-only', 
         ])->assertSuccessful();
 
         $dashboardView = $tmp.'/resources/views/admin/pages/dashboard.blade.php';
+        $actionsComponentView = $tmp.'/resources/views/components/actions.blade.php';
         $controllerFile = $tmp.'/app/Http/Controllers/Admin/DashboardController.php';
         $compiledView = $tmp.'/storage/framework/views/stale_compiled.php';
 
         $files->put($dashboardView, '<!-- STALE CONTENT -->');
+        $files->put($actionsComponentView, '<!-- STALE COMPONENT -->');
         $files->put($controllerFile, '<?php // CUSTOM CONTROLLER MARKER');
         $files->put($compiledView, '<?php // STALE COMPILED BLADE');
 
@@ -95,6 +97,7 @@ it('re-syncs Blade views and clears compiled views with kit:sync --views-only', 
         ])->assertSuccessful();
 
         expect($files->get($dashboardView))->not->toContain('STALE CONTENT')
+            ->and($files->get($actionsComponentView))->not->toContain('STALE COMPONENT')
             ->and($files->get($controllerFile))->toContain('CUSTOM CONTROLLER MARKER')
             ->and($files->exists($compiledView))->toBeFalse();
     } finally {

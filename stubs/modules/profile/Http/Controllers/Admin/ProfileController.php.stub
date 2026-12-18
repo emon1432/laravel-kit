@@ -8,21 +8,48 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePasswordRequest;
 use App\Http\Requests\Admin\UpdateProfileRequest;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class ProfileController extends Controller
 {
     public function edit(Request $request): View
     {
+        $user = $request->user();
+        $roleName = __('Administrator');
+
+        if (config('kit.tier') !== 'tier-1' && $user && method_exists($user, 'roles')) {
+            try {
+                $primaryRole = $user->roles()->first();
+                if ($primaryRole) {
+                    $roleName = (string) $primaryRole->name;
+                }
+            } catch (\Throwable) {
+                // Ignore if RBAC tables are not migrated yet.
+            }
+        }
+
+        $recentActivities = collect();
+        if ($user && class_exists(\App\Models\ActivityLog::class) && Schema::hasTable('activity_logs')) {
+            $recentActivities = \App\Models\ActivityLog::query()
+                ->where('user_id', $user->getKey())
+                ->latest('id')
+                ->limit(10)
+                ->get();
+        }
+
         return view('admin.pages.profile.edit', [
-            'user' => $request->user(),
+            'user' => $user,
+            'roleName' => $roleName,
+            'recentActivities' => $recentActivities,
         ]);
     }
 
-    public function update(UpdateProfileRequest $request): RedirectResponse
+    public function update(UpdateProfileRequest $request): RedirectResponse|JsonResponse
     {
         $user = $request->user();
         $data = $request->validated();
@@ -39,18 +66,38 @@ class ProfileController extends Controller
 
         $user->update($data);
 
-        notify()->success(__('Profile updated successfully.'), __('Success'));
+        $message = __('Profile updated successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.profile.edit'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.profile.edit');
     }
 
-    public function updatePassword(UpdatePasswordRequest $request): RedirectResponse
+    public function updatePassword(UpdatePasswordRequest $request): RedirectResponse|JsonResponse
     {
         $request->user()->update([
             'password' => Hash::make((string) $request->validated('password')),
         ]);
 
-        notify()->success(__('Password updated successfully.'), __('Success'));
+        $message = __('Password updated successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.profile.edit'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.profile.edit');
     }

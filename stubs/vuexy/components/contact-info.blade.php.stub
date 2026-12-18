@@ -1,0 +1,17 @@
+<div class="d-flex flex-column gap-1">
+    @if (! empty($user->phone))
+        <small class="text-truncate">
+            <i class="icon-base ti tabler-phone icon-xs me-1 text-primary"></i>
+            {{ $user->phone }}
+        </small>
+    @endif
+    @if (! empty($user->email))
+        <small class="text-truncate text-body-secondary">
+            <i class="icon-base ti tabler-mail icon-xs me-1 text-info"></i>
+            {{ $user->email }}
+        </small>
+    @endif
+    @if (empty($user->phone) && empty($user->email))
+        <small class="text-body-secondary">-</small>
+    @endif
+</div>

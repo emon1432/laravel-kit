@@ -12,6 +12,7 @@ use Emon1432\LaravelKit\Installers\ProfileModuleInstaller;
 use Emon1432\LaravelKit\Installers\RbacInstaller;
 use Emon1432\LaravelKit\Installers\RoleModuleInstaller;
 use Emon1432\LaravelKit\Installers\SettingsModuleInstaller;
+use Emon1432\LaravelKit\Installers\TrashModuleInstaller;
 use Emon1432\LaravelKit\Installers\UserModuleInstaller;
 use Emon1432\LaravelKit\Installers\VuexyInstaller;
 use Emon1432\LaravelKit\Support\ComposerHelper;
@@ -153,10 +154,13 @@ final class InstallCommand extends Command
                 'activity-log' => $this->components->task('Installing Activity Log module', function () use ($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath, $tier): void {
                     (new ActivityLogModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($tier, true);
                 }),
+                'trash' => $this->components->task('Installing Trash module', function () use ($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath, $tier): void {
+                    (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($tier, true);
+                }),
                 default => null,
             };
 
-            if (in_array($module, ['settings', 'contact-us', 'activity-log'], true)) {
+            if (in_array($module, ['settings', 'contact-us', 'activity-log', 'trash'], true)) {
                 $installedModules[] = $module;
             }
         }
@@ -314,6 +318,7 @@ final class InstallCommand extends Command
                 'settings' => 'System Settings (Key-Value + Cache + setting() helper)',
                 'contact-us' => 'Contact Us (Public submission + Admin inquiry inbox)',
                 'activity-log' => 'Activity Log (Audit trail + LogsActivity trait)',
+                'trash' => 'Trash (Restore or permanently delete soft-deleted records)',
             ],
             default: $defaults,
         );

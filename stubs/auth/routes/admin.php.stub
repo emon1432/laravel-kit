@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\GlobalSearchController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/global-search', GlobalSearchController::class)->name('global-search');
+Route::get('/clear-cache', [DashboardController::class, 'clearCache'])->name('clear-cache');
 
 // [laravel-kit:module-routes]

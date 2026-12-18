@@ -86,7 +86,7 @@ cmd_reset() {
         --tier="${tier}" \
         --prefix="${prefix}" \
         --portals=admin,customer,seller \
-        --modules=settings,contact-us,activity-log \
+        --modules=settings,contact-us,activity-log,trash \
         --admin-name="Super Admin" \
         --admin-email="admin@example.com" \
         --admin-password="password" \

@@ -1,5 +1,5 @@
 @php
-    $menuItems = config('admin-menu', []);
+    $rawMenuItems = config('admin-menu', []);
     $isTierOne = config('kit.tier') === 'tier-1';
     $canAccess = static function (?string $permission) use ($isTierOne): bool {
         if ($permission === null || $permission === '' || $isTierOne) {
@@ -8,17 +8,101 @@
 
         return auth()->check() && auth()->user()->can($permission);
     };
+
+    $siteName = config('app.name');
+    $siteLogo = null;
+    if (function_exists('setting')) {
+        try {
+            $siteName = (string) (setting('site_name', $siteName) ?: $siteName);
+            $siteLogo = setting('site_logo') ?: null;
+        } catch (\Throwable) {
+            // Settings table may not be migrated yet.
+        }
+    }
+
+    // Filter visible items first, then stably sort by 'order' when present
+    $indexedItems = [];
+    foreach (array_values($rawMenuItems) as $idx => $item) {
+        if (! is_array($item)) {
+            continue;
+        }
+
+        if (($item['type'] ?? 'item') === 'header') {
+            $indexedItems[] = ['index' => $idx, 'item' => $item];
+            continue;
+        }
+
+        $children = $item['children'] ?? [];
+        if (! empty($children)) {
+            $visibleChildren = array_values(array_filter(
+                $children,
+                static fn (array $child): bool => $canAccess($child['permission'] ?? null)
+            ));
+
+            if ($visibleChildren === []) {
+                continue;
+            }
+
+            $item['_visible_children'] = $visibleChildren;
+            $indexedItems[] = ['index' => $idx, 'item' => $item];
+            continue;
+        }
+
+        if (! $canAccess($item['permission'] ?? null)) {
+            continue;
+        }
+
+        $indexedItems[] = ['index' => $idx, 'item' => $item];
+    }
+
+    $hasSectionMeta = collect($indexedItems)->contains(
+        static fn (array $entry): bool => isset($entry['item']['order']) || isset($entry['item']['section'])
+    );
+
+    if ($hasSectionMeta) {
+        usort($indexedItems, static function (array $a, array $b): int {
+            $orderA = (int) ($a['item']['order'] ?? 100);
+            $orderB = (int) ($b['item']['order'] ?? 100);
+
+            if ($orderA !== $orderB) {
+                return $orderA <=> $orderB;
+            }
+
+            return $a['index'] <=> $b['index'];
+        });
+    }
+
+    $menuItems = array_map(static fn (array $entry): array => $entry['item'], $indexedItems);
+
+    $unreadContactsBadge = null;
+    try {
+        if (
+            class_exists(\App\Models\ContactMessage::class)
+            && \Illuminate\Support\Facades\Schema::hasTable('contact_messages')
+        ) {
+            $count = \App\Models\ContactMessage::query()->where('status', 'new')->count();
+            if ($count > 0) {
+                $unreadContactsBadge = $count;
+            }
+        }
+    } catch (\Throwable) {
+        // Ignore if database is unavailable during view compilation.
+    }
 @endphp
 
 <aside id="layout-menu" class="layout-menu menu-vertical menu bg-menu-theme">
     <div class="app-brand demo">
         <a href="{{ route('admin.dashboard') }}" class="app-brand-link">
             <span class="app-brand-logo demo">
-                <span class="text-primary">
-                    <i class="icon-base ti tabler-brand-laravel icon-lg"></i>
-                </span>
+                @if (! empty($siteLogo))
+                    <img src="{{ asset('storage/'.$siteLogo) }}" alt="{{ $siteName }}" class="logo" style="max-height: 36px; width: auto; object-fit: contain;" />
+                @else
+                    <span class="text-primary">
+                        <i class="icon-base ti tabler-brand-laravel icon-lg"></i>
+                    </span>
+                @endif
             </span>
-            <span class="app-brand-text demo menu-text fw-bold ms-3">{{ config('app.name') }}</span>
+            <span class="app-brand-text demo menu-text fw-bold ms-2">{{ $siteName }}</span>
         </a>
 
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
@@ -30,27 +114,38 @@
     <div class="menu-inner-shadow"></div>
 
     <ul class="menu-inner py-1">
+        @php
+            $currentSection = null;
+        @endphp
+
         @foreach ($menuItems as $item)
             @if (($item['type'] ?? 'item') === 'header')
-                <li class="menu-header small">
-                    <span class="menu-header-text">{{ __($item['title'] ?? '') }}</span>
+                @php
+                    $currentSection = (string) ($item['title'] ?? '');
+                @endphp
+                <li class="menu-header small text-uppercase">
+                    <span class="menu-header-text">{{ __($currentSection) }}</span>
                 </li>
                 @continue
             @endif
 
             @php
-                $children = $item['children'] ?? [];
-                $visibleChildren = array_values(array_filter(
-                    $children,
-                    static fn (array $child): bool => $canAccess($child['permission'] ?? null)
-                ));
+                $section = isset($item['section']) ? trim((string) $item['section']) : '';
+            @endphp
+            @if ($section !== '' && $section !== $currentSection)
+                @php
+                    $currentSection = $section;
+                @endphp
+                <li class="menu-header small text-uppercase">
+                    <span class="menu-header-text">{{ __($section) }}</span>
+                </li>
+            @endif
+
+            @php
+                $visibleChildren = $item['_visible_children'] ?? [];
             @endphp
 
-            @if (! empty($children))
-                @if (empty($visibleChildren))
-                    @continue
-                @endif
-
+            @if (! empty($visibleChildren))
                 @php
                     $isOpen = false;
                     foreach ($visibleChildren as $child) {
@@ -89,10 +184,6 @@
                     </ul>
                 </li>
             @else
-                @if (! $canAccess($item['permission'] ?? null))
-                    @continue
-                @endif
-
                 @php
                     $routeName = $item['route'] ?? null;
                     $isActive = ! empty($item['active_pattern'])
@@ -101,6 +192,17 @@
                     $url = ($routeName !== null && \Illuminate\Support\Facades\Route::has($routeName))
                         ? route($routeName)
                         : ($item['url'] ?? '#');
+
+                    $badgeValue = $item['badge'] ?? null;
+                    if (is_callable($badgeValue)) {
+                        $badgeValue = $badgeValue();
+                    }
+                    $badgeClass = $item['badge_class'] ?? 'bg-label-primary';
+
+                    if ($badgeValue === null && ($item['key'] ?? null) === 'contacts' && $unreadContactsBadge !== null) {
+                        $badgeValue = $unreadContactsBadge;
+                        $badgeClass = 'bg-label-warning';
+                    }
                 @endphp
 
                 <li class="menu-item {{ $isActive ? 'active' : '' }}">
@@ -109,9 +211,18 @@
                             <i class="menu-icon icon-base {{ $item['icon'] }}"></i>
                         @endif
                         <div>{{ __($item['title'] ?? '') }}</div>
+                        @if (! empty($badgeValue))
+                            <div class="badge {{ $badgeClass }} rounded-pill ms-auto">{{ $badgeValue }}</div>
+                        @endif
                     </a>
                 </li>
             @endif
         @endforeach
     </ul>
 </aside>
+<div class="menu-mobile-toggler d-xl-none rounded-1">
+    <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large text-bg-secondary p-2 rounded-1">
+        <i class="ti tabler-menu icon-base"></i>
+        <i class="ti tabler-chevron-right icon-base"></i>
+    </a>
+</div>

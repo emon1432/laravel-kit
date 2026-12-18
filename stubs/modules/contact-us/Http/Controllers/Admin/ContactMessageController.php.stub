@@ -6,39 +6,28 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ContactMessage;
+use App\Support\Datatable\ServerSideDatatable;
+use App\View\Components\Actions;
+use App\View\Components\ContactInfo;
+use App\View\Components\StatusBadge;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ContactMessageController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $search = trim((string) $request->query('search', ''));
-        $status = (string) $request->query('status', '');
-
-        $messages = ContactMessage::query()
-            ->when($search !== '', static function ($query) use ($search): void {
-                $query->where(static function ($q) use ($search): void {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%")
-                        ->orWhere('subject', 'like', "%{$search}%");
-                });
-            })
-            ->when(in_array($status, ['new', 'read', 'replied'], true), static function ($query) use ($status): void {
-                $query->where('status', $status);
-            })
-            ->latest('id')
-            ->paginate(15)
-            ->withQueryString();
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
 
         $unreadCount = ContactMessage::query()->where('status', 'new')->count();
 
         return view('admin.pages.contacts.index', [
-            'messages' => $messages,
-            'search' => $search,
-            'status' => $status,
             'unreadCount' => $unreadCount,
         ]);
     }
@@ -52,7 +41,7 @@ class ContactMessageController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, ContactMessage $contact): RedirectResponse
+    public function updateStatus(Request $request, ContactMessage $contact): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'status' => ['required', Rule::in(['new', 'read', 'replied'])],
@@ -63,17 +52,101 @@ class ContactMessageController extends Controller
             'read_at' => $validated['status'] === 'new' ? null : ($contact->read_at ?? now()),
         ]);
 
-        notify()->success(__('Inquiry status updated.'), __('Success'));
+        $message = __('Inquiry status updated.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.contacts.show', $contact),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return back();
     }
 
-    public function destroy(ContactMessage $contact): RedirectResponse
+    public function destroy(Request $request, ContactMessage $contact): RedirectResponse|JsonResponse
     {
         $contact->delete();
 
-        notify()->success(__('Contact inquiry deleted.'), __('Success'));
+        $message = __('Contact inquiry deleted.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.contacts.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
 
         return redirect()->route('admin.contacts.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $isTierOne = config('kit.tier') === 'tier-1';
+        $query = ContactMessage::query();
+
+        return ServerSideDatatable::make(
+            $request,
+            $query,
+            [
+                'searchable' => ['name', 'email', 'phone', 'subject', 'message'],
+                'orderable' => [
+                    0 => 'id',
+                    1 => 'name',
+                    2 => 'subject',
+                    3 => 'status',
+                    4 => 'created_at',
+                ],
+                'defaultOrder' => [
+                    'column' => 'id',
+                    'dir' => 'desc',
+                ],
+            ],
+            function (ContactMessage $item) use ($request, $isTierOne): array {
+                $canView = $isTierOne || ($request->user()?->can('contacts.view') ?? false);
+                $canDelete = $isTierOne || ($request->user()?->can('contacts.delete') ?? false);
+
+                $senderHtml = '<div class="d-flex flex-column">'
+                    .'<span class="fw-medium text-heading">'.e((string) $item->name).'</span>'
+                    .(new ContactInfo($item))->render()->render()
+                    .'</div>';
+
+                $subject = e((string) ($item->subject ?: __('No Subject')));
+                $preview = e(Str::limit((string) $item->message, 75));
+                $subjectHtml = '<div class="d-flex flex-column">'
+                    .'<a href="'.route('admin.contacts.show', $item).'" class="fw-medium text-heading hover-primary">'.$subject.'</a>'
+                    .'<small class="text-body-secondary">'.$preview.'</small>'
+                    .'</div>';
+
+                return [
+                    'id' => '<span class="fw-medium">#'.$item->id.'</span>',
+                    'sender_info' => $senderHtml,
+                    'subject_preview' => $subjectHtml,
+                    'status_badge' => (new StatusBadge((string) $item->status))->render()->render(),
+                    'received_at' => '<span class="text-body-secondary small">'.e($item->created_at?->diffForHumans() ?? '-').'</span>',
+                    'actions' => (new Actions([
+                        'model' => $item,
+                        'resource' => 'admin.contacts',
+                        'permission_prefix' => 'contacts',
+                        'buttons' => [
+                            'basic' => [
+                                'view' => $canView,
+                                'edit' => false,
+                                'delete' => $canDelete,
+                            ],
+                        ],
+                    ]))->render()->render(),
+                ];
+            }
+        );
     }
 }

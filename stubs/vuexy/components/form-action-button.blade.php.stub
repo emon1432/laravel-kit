@@ -1,0 +1,64 @@
+@php
+    $isTierOne = config('kit.tier') === 'tier-1';
+    $prefix = $permissionPrefix ?: \Illuminate\Support\Str::after($resource, 'admin.');
+    $canAccess = static function (?string $permission) use ($isTierOne): bool {
+        if ($permission === null || $permission === '' || $isTierOne) {
+            return true;
+        }
+
+        return auth()->check() && auth()->user()->can($permission);
+    };
+
+    $indexRoute = $resource !== '' && \Illuminate\Support\Facades\Route::has($resource.'.index')
+        ? route($resource.'.index')
+        : null;
+    $resolvedCancelUrl = $cancelUrl ?: $indexRoute;
+@endphp
+
+@if ($type === 'page')
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if ($action === 'create')
+            @if ($canAccess($prefix !== '' ? $prefix.'.create' : null))
+                <button type="submit" class="btn btn-primary">
+                    <i class="icon-base ti tabler-device-floppy icon-xs me-1"></i>
+                    {{ __('Save') }}
+                </button>
+            @endif
+        @elseif ($action === 'edit')
+            @if ($canAccess($prefix !== '' ? $prefix.'.edit' : null))
+                <button type="submit" class="btn btn-primary">
+                    <i class="icon-base ti tabler-device-floppy icon-xs me-1"></i>
+                    {{ __('Update') }}
+                </button>
+            @endif
+        @endif
+
+        @if ($resolvedCancelUrl)
+            <a href="{{ $resolvedCancelUrl }}" class="btn btn-label-secondary">
+                <i class="icon-base ti tabler-x icon-xs me-1"></i>
+                {{ __('Cancel') }}
+            </a>
+        @endif
+
+        <button type="button" class="btn btn-label-danger" onclick="window.location.reload();">
+            <i class="icon-base ti tabler-refresh icon-xs me-1"></i>
+            {{ __('Reset') }}
+        </button>
+    </div>
+@elseif ($type === 'modal')
+    <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">
+        <i class="icon-base ti tabler-x icon-xs me-1"></i>
+        {{ __('Close') }}
+    </button>
+    @if ($action === 'create' && $canAccess($prefix !== '' ? $prefix.'.create' : null))
+        <button type="submit" class="btn btn-primary">
+            <i class="icon-base ti tabler-device-floppy icon-xs me-1"></i>
+            {{ __('Save') }}
+        </button>
+    @elseif ($action === 'edit' && $canAccess($prefix !== '' ? $prefix.'.edit' : null))
+        <button type="submit" class="btn btn-primary">
+            <i class="icon-base ti tabler-device-floppy icon-xs me-1"></i>
+            {{ __('Update') }}
+        </button>
+    @endif
+@endif

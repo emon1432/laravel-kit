@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'titleColor' => '',
+    'messageColor' => '',
+    'titleSize' => '16',
+    'messageSize' => '14',
+    'titleLineHeight' => '20',
+    'messageLineHeight' => '18',
+    'transitionIn' => 'flipInX',
+    'transitionOut' => 'flipOutX',
+    'zindex' => null,
+    'closeOnClick' => true,
+    'timeout' => 5000,
+    'drag' => true,
+    'position' => 'topRight', // bottomRight, bottomLeft, topRight, topLeft, topCenter, bottomCenter or center.
+    'progressBar' => true,
+];

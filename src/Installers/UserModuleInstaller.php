@@ -83,7 +83,9 @@ final class UserModuleInstaller
     [
         'key' => 'users',
         'title' => 'Users',
-        'icon' => 'ti tabler-users',
+        'section' => 'User Management',
+        'order' => 20,
+        'icon' => 'ti tabler-users-group',
         'route' => 'admin.users.index',
         'active_pattern' => 'admin.users.*',{$permissionLine}
     ],

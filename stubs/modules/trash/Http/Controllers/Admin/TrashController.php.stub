@@ -1,0 +1,354 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\View\Components\Actions;
+use App\View\Components\UserInfo;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Throwable;
+
+class TrashController extends Controller
+{
+    /**
+     * Tables excluded from soft-delete trash scanning.
+     *
+     * @var list<string>
+     */
+    private array $skipTables = [
+        'migrations',
+        'activity_logs',
+        'cache',
+        'cache_locks',
+        'jobs',
+        'job_batches',
+        'failed_jobs',
+        'sessions',
+        'password_reset_tokens',
+        'personal_access_tokens',
+        'trash',
+    ];
+
+    public function index(Request $request): View|JsonResponse
+    {
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
+
+        return view('admin.pages.trash.index');
+    }
+
+    public function restore(Request $request, string $table, string $id): RedirectResponse|JsonResponse
+    {
+        try {
+            $modelClass = $this->resolveTrashableModel($table);
+            /** @var Model $record */
+            $record = $modelClass::onlyTrashed()->findOrFail($id);
+            $record->restore();
+
+            $message = __('Record restored successfully.');
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 200,
+                    'message' => $message,
+                    'redirect' => route('admin.trash.index'),
+                ]);
+            }
+
+            notify()->success($message, __('Success'));
+
+            return redirect()->route('admin.trash.index');
+        } catch (Throwable $e) {
+            $message = __('Unable to restore record: ').$e->getMessage();
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 500,
+                    'message' => $message,
+                ], 500);
+            }
+
+            notify()->error($message, __('Error'));
+
+            return back();
+        }
+    }
+
+    public function destroy(Request $request, string $table, string $id): RedirectResponse|JsonResponse
+    {
+        try {
+            $modelClass = $this->resolveTrashableModel($table);
+            /** @var Model $record */
+            $record = $modelClass::onlyTrashed()->findOrFail($id);
+            $record->forceDelete();
+
+            $message = __('Record permanently deleted.');
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 200,
+                    'message' => $message,
+                    'redirect' => route('admin.trash.index'),
+                ]);
+            }
+
+            notify()->success($message, __('Success'));
+
+            return redirect()->route('admin.trash.index');
+        } catch (Throwable $e) {
+            $message = __('Unable to permanently delete record: ').$e->getMessage();
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 500,
+                    'message' => $message,
+                ], 500);
+            }
+
+            notify()->error($message, __('Error'));
+
+            return back();
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $isTierOne = config('kit.tier') === 'tier-1';
+        $canRestore = $isTierOne || ($request->user()?->can('trash.restore') ?? false);
+        $canDelete = $isTierOne || ($request->user()?->can('trash.delete') ?? false);
+
+        $draw = (int) $request->input('draw', 1);
+        $start = max((int) $request->input('start', 0), 0);
+        $length = (int) $request->input('length', 10);
+        $length = $length > 0 ? min($length, 100) : 10;
+        $searchValue = trim((string) $request->input('search.value', ''));
+
+        $items = [];
+
+        foreach ($this->discoverTrashableModels() as $tableName => $modelClass) {
+            $deletedRecords = $modelClass::onlyTrashed()->get();
+            $modelName = class_basename($modelClass);
+
+            foreach ($deletedRecords as $record) {
+                $items[] = [
+                    'table' => $tableName,
+                    'model' => $modelName,
+                    'record' => $record,
+                    'deleted_at' => $record->deleted_at,
+                ];
+            }
+        }
+
+        $rows = collect($items)->map(function (array $entry) use ($canRestore, $canDelete): array {
+            /** @var Model $record */
+            $record = $entry['record'];
+            $table = (string) $entry['table'];
+            $modelName = (string) $entry['model'];
+
+            $customButtons = [];
+            if ($canRestore) {
+                $customButtons['restore'] = [
+                    'label' => __('Restore'),
+                    'icon' => 'tabler-restore',
+                    'class' => 'restore-record text-success',
+                    'permission' => 'trash.restore',
+                    'form' => [
+                        'method' => 'POST',
+                        'action' => route('admin.trash.restore', [$table, $record->getKey()]),
+                    ],
+                ];
+            }
+            if ($canDelete) {
+                $customButtons['delete_permanently'] = [
+                    'label' => __('Delete Permanently'),
+                    'icon' => 'tabler-trash-x',
+                    'class' => 'permanently-delete-record text-danger',
+                    'permission' => 'trash.delete',
+                    'form' => [
+                        'method' => 'DELETE',
+                        'action' => route('admin.trash.destroy', [$table, $record->getKey()]),
+                    ],
+                ];
+            }
+
+            $infoHtml = $modelName === 'User'
+                ? (new UserInfo($record))->render()->render()
+                : $this->renderGenericItemInfo($record, $modelName);
+
+            $deletedAt = $record->deleted_at;
+            $deletedAtText = $deletedAt ? $deletedAt->diffForHumans() : '-';
+            $deletedAtTimestamp = $deletedAt ? (int) $deletedAt->timestamp : 0;
+
+            return [
+                'info' => $infoHtml,
+                'model' => '<span class="badge bg-label-secondary">'.e(Str::headline($modelName)).'</span>',
+                'deleted_at' => '<span class="text-body-secondary small" title="'.e($deletedAt?->format('d M Y, h:i A') ?? '').'">'.e($deletedAtText).'</span>',
+                'actions' => (new Actions([
+                    'model' => $record,
+                    'resource' => 'admin.trash',
+                    'permission_prefix' => 'trash',
+                    'buttons' => [
+                        'basic' => [
+                            'view' => false,
+                            'edit' => false,
+                            'delete' => false,
+                        ],
+                        'custom' => $customButtons,
+                    ],
+                ]))->render()->render(),
+                '_sort_info' => strtolower(trim(strip_tags($infoHtml))),
+                '_sort_model' => strtolower($modelName),
+                '_sort_deleted_at' => $deletedAtTimestamp,
+                '_search' => strtolower(implode(' ', [
+                    strip_tags($infoHtml),
+                    $modelName,
+                    $table,
+                    $deletedAtText,
+                ])),
+            ];
+        });
+
+        $recordsTotal = $rows->count();
+
+        if ($searchValue !== '') {
+            $needle = strtolower($searchValue);
+            $rows = $rows->filter(static fn (array $row): bool => str_contains($row['_search'], $needle));
+        }
+
+        $recordsFiltered = $rows->count();
+
+        $orderColumnIndex = (int) $request->input('order.0.column', 2);
+        $orderDirection = strtolower((string) $request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $orderKeys = [
+            0 => '_sort_info',
+            1 => '_sort_model',
+            2 => '_sort_deleted_at',
+        ];
+        $orderKey = $orderKeys[$orderColumnIndex] ?? '_sort_deleted_at';
+
+        $rows = $orderDirection === 'asc'
+            ? $rows->sortBy($orderKey)
+            : $rows->sortByDesc($orderKey);
+
+        $data = $rows
+            ->values()
+            ->slice($start, $length)
+            ->map(static function (array $row): array {
+                unset($row['_sort_info'], $row['_sort_model'], $row['_sort_deleted_at'], $row['_search']);
+
+                return $row;
+            })
+            ->values()
+            ->all();
+
+        return [
+            'draw' => $draw,
+            'recordsTotal' => $recordsTotal,
+            'recordsFiltered' => $recordsFiltered,
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * Discover all application models using SoftDeletes across SQLite, MySQL, and PostgreSQL.
+     *
+     * @return array<string, class-string<Model>>
+     */
+    protected function discoverTrashableModels(): array
+    {
+        $models = [];
+
+        foreach (Schema::getTableListing() as $rawTable) {
+            // Strip schema prefix if present (e.g. "main.users" or "public.users")
+            $tableName = str_contains($rawTable, '.')
+                ? Str::afterLast($rawTable, '.')
+                : $rawTable;
+
+            if (in_array($tableName, $this->skipTables, true)) {
+                continue;
+            }
+
+            if (! Schema::hasColumn($tableName, 'deleted_at')) {
+                continue;
+            }
+
+            $modelClass = 'App\\Models\\'.Str::studly(Str::singular($tableName));
+            if (
+                class_exists($modelClass)
+                && is_subclass_of($modelClass, Model::class)
+                && in_array(SoftDeletes::class, class_uses_recursive($modelClass), true)
+            ) {
+                $models[$tableName] = $modelClass;
+            }
+        }
+
+        return $models;
+    }
+
+    /**
+     * @return class-string<Model>
+     */
+    protected function resolveTrashableModel(string $table): string
+    {
+        if (preg_match('/^[a-z0-9_]+$/', $table) !== 1 || in_array($table, $this->skipTables, true)) {
+            throw new \InvalidArgumentException("Invalid trash table [{$table}].");
+        }
+
+        if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'deleted_at')) {
+            throw new \RuntimeException("Table [{$table}] does not support soft deletes.");
+        }
+
+        $modelClass = 'App\\Models\\'.Str::studly(Str::singular($table));
+        if (
+            ! class_exists($modelClass)
+            || ! is_subclass_of($modelClass, Model::class)
+            || ! in_array(SoftDeletes::class, class_uses_recursive($modelClass), true)
+        ) {
+            throw new \RuntimeException("Trashable model for table [{$table}] not found.");
+        }
+
+        return $modelClass;
+    }
+
+    protected function renderGenericItemInfo(Model $record, string $modelName): string
+    {
+        $title = (string) (
+            $record->getAttribute('name')
+            ?? $record->getAttribute('title')
+            ?? $record->getAttribute('subject')
+            ?? ($modelName.' #'.$record->getKey())
+        );
+
+        $subtitle = (string) (
+            $record->getAttribute('email')
+            ?? $record->getAttribute('slug')
+            ?? ('ID #'.$record->getKey())
+        );
+
+        $initial = mb_strtoupper(mb_substr(trim($title) !== '' ? trim($title) : $modelName, 0, 1));
+
+        return '<div class="d-flex justify-content-start align-items-center">'
+            .'<div class="avatar avatar-sm me-3">'
+            .'<span class="avatar-initial rounded-circle bg-label-danger">'.e($initial).'</span>'
+            .'</div>'
+            .'<div class="d-flex flex-column">'
+            .'<span class="fw-medium text-heading">'.e($title).'</span>'
+            .'<small class="text-body-secondary">'.e($subtitle).'</small>'
+            .'</div>'
+            .'</div>';
+    }
+}

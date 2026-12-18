@@ -1,0 +1,48 @@
+@php
+    $toasts = collect(session('toasts', []))->filter(static fn ($item): bool => is_array($item))->values()->all();
+    session()->forget('toasts');
+@endphp
+
+@if ($toasts !== [])
+    <script>
+        (function () {
+            if (typeof iziToast === 'undefined') {
+                return;
+            }
+
+            const toasts = @json($toasts);
+
+            toasts.forEach(function (toast) {
+                const options = {
+                    title: toast.title ?? '',
+                    message: toast.message ?? '',
+                    messageColor: toast.messageColor ?? '',
+                    messageSize: toast.messageSize || '14',
+                    titleLineHeight: toast.titleLineHeight || '20',
+                    messageLineHeight: toast.messageLineHeight || '18',
+                    position: toast.position || 'topRight',
+                    titleSize: toast.titleSize || '16',
+                    titleColor: toast.titleColor ?? '',
+                    closeOnClick: Boolean(toast.closeOnClick ?? true)
+                };
+
+                switch (toast.type ?? 'info') {
+                    case 'info':
+                        iziToast.info(options);
+                        break;
+                    case 'success':
+                        iziToast.success(options);
+                        break;
+                    case 'warning':
+                        iziToast.warning(options);
+                        break;
+                    case 'error':
+                        iziToast.error(options);
+                        break;
+                    default:
+                        iziToast.show(options);
+                }
+            });
+        })();
+    </script>
+@endif

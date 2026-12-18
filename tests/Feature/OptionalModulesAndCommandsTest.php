@@ -59,7 +59,7 @@ it('runs kit:install end-to-end for Tier 4 with all optional modules and extra p
             '--tier' => KitManifest::TIER_4,
             '--prefix' => 'admin',
             '--portals' => 'admin,customer,seller',
-            '--modules' => 'settings,contact-us,activity-log',
+            '--modules' => 'settings,contact-us,activity-log,trash',
             '--admin-name' => 'Master Admin',
             '--admin-email' => 'master@example.com',
             '--admin-password' => 'secret123',
@@ -72,7 +72,7 @@ it('runs kit:install end-to-end for Tier 4 with all optional modules and extra p
         $manifest = new KitManifest($files, $tmp);
         expect($manifest->tier())->toBe('tier-4')
             ->and($manifest->read()['portals'])->toContain('admin', 'customer', 'seller')
-            ->and($manifest->read()['modules'])->toContain('profile', 'users', 'roles', 'settings', 'contact-us', 'activity-log');
+            ->and($manifest->read()['modules'])->toContain('profile', 'users', 'roles', 'settings', 'contact-us', 'activity-log', 'trash');
 
         // Optional module files
         expect($tmp.'/app/Models/Setting.php')->toBeFile()
@@ -83,7 +83,10 @@ it('runs kit:install end-to-end for Tier 4 with all optional modules and extra p
             ->and($tmp.'/app/Http/Controllers/Admin/ContactMessageController.php')->toBeFile()
             ->and($tmp.'/app/Models/ActivityLog.php')->toBeFile()
             ->and($tmp.'/app/Traits/LogsActivity.php')->toBeFile()
-            ->and($tmp.'/app/Http/Controllers/Admin/ActivityLogController.php')->toBeFile();
+            ->and($tmp.'/app/Http/Controllers/Admin/ActivityLogController.php')->toBeFile()
+            ->and($tmp.'/resources/views/admin/pages/activity-logs/show.blade.php')->toBeFile()
+            ->and($tmp.'/app/Http/Controllers/Admin/TrashController.php')->toBeFile()
+            ->and($tmp.'/resources/views/admin/pages/trash/index.blade.php')->toBeFile();
 
         // Extra Seller portal
         expect($tmp.'/app/Http/Controllers/Seller/DashboardController.php')->toBeFile()
@@ -98,8 +101,9 @@ it('runs kit:install end-to-end for Tier 4 with all optional modules and extra p
         $providers = $files->get($tmp.'/bootstrap/providers.php');
 
         expect($webRoutes)->toContain("Route::post('/contact'")
-            ->and($adminRoutes)->toContain('SettingController')->toContain('ContactMessageController')->toContain('ActivityLogController')
-            ->and($perms)->toContain("'settings'")->toContain("'contacts'")->toContain("'activity-logs'")
+            ->and($adminRoutes)->toContain('SettingController')->toContain('ContactMessageController')->toContain('ActivityLogController')->toContain('TrashController')
+            ->and($adminRoutes)->toContain("name('global-search')")->toContain("name('clear-cache')")->toContain("name('show')")->toContain("name('restore')")
+            ->and($perms)->toContain("'settings'")->toContain("'contacts'")->toContain("'activity-logs'")->toContain("'trash'")
             ->and($bootstrap)->toContain("base_path('routes/seller.php')")
             ->and($providers)->toContain('App\Providers\SettingsServiceProvider::class');
 
@@ -144,12 +148,25 @@ it('adds optional modules via kit:add on an existing Tier 2 app idempotently', f
             '--path' => $tmp,
         ])->assertSuccessful();
 
+        $this->artisan('kit:add', [
+            'module' => 'trash',
+            '--path' => $tmp,
+        ])->assertSuccessful();
+
+        $this->artisan('kit:add', [
+            'module' => 'trash',
+            '--path' => $tmp,
+        ])->assertSuccessful();
+
         $manifest = new KitManifest($files, $tmp);
         $menu = $files->get($tmp.'/config/admin-menu.php');
 
         expect($tmp.'/app/Models/ActivityLog.php')->toBeFile()
+            ->and($tmp.'/app/Http/Controllers/Admin/TrashController.php')->toBeFile()
             ->and($manifest->hasModule('activity-log'))->toBeTrue()
-            ->and(substr_count($menu, "'key' => 'activity-logs'"))->toBe(1);
+            ->and($manifest->hasModule('trash'))->toBeTrue()
+            ->and(substr_count($menu, "'key' => 'activity-logs'"))->toBe(1)
+            ->and(substr_count($menu, "'key' => 'trash'"))->toBe(1);
     } finally {
         $files->deleteDirectory($tmp);
     }

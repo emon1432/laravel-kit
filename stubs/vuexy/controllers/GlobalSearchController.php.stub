@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+
+class GlobalSearchController extends Controller
+{
+    /**
+     * Handle global live search across authorized admin navigation and users.
+     */
+    public function __invoke(Request $request): JsonResponse
+    {
+        $authUser = $request->user();
+        if (! $authUser) {
+            return response()->json(['message' => __('Unauthorized')], 403);
+        }
+
+        $query = trim((string) $request->query('q', ''));
+        $userId = (int) $authUser->getKey();
+        $tier = (string) config('kit.tier', 'tier-1');
+
+        $navigationItems = Cache::remember(
+            "kit_global_search_nav_{$tier}_{$userId}",
+            now()->addMinutes(5),
+            fn (): array => $this->getAuthorizedNavigationItems($authUser, $tier)
+        );
+
+        if ($query === '') {
+            return response()->json([
+                'suggestions' => $this->getDefaultSuggestions($navigationItems),
+                'navigation' => array_map(static fn (array $item): array => [
+                    'name' => $item['name'],
+                    'subtitle' => $item['subtitle'],
+                    'keywords' => $item['keywords'] ?? '',
+                    'icon' => $item['icon'],
+                    'url' => $item['url'],
+                ], $navigationItems),
+                'results' => [],
+            ]);
+        }
+
+        $needle = Str::lower($query);
+
+        $pages = collect($navigationItems)
+            ->filter(static fn (array $item): bool => Str::contains(
+                Str::lower($item['name'].' '.$item['subtitle'].' '.($item['keywords'] ?? '')),
+                $needle
+            ))
+            ->take(6)
+            ->map(static fn (array $item): array => [
+                'name' => $item['name'],
+                'subtitle' => $item['subtitle'],
+                'icon' => $item['icon'],
+                'url' => $item['url'],
+            ])
+            ->values()
+            ->all();
+
+        if (mb_strlen($query) < 2) {
+            return response()->json([
+                'suggestions' => [],
+                'results' => [
+                    'pages' => $pages,
+                    'users' => [],
+                ],
+            ]);
+        }
+
+        $cacheKey = "kit_global_search_db_{$tier}_{$userId}_".md5($needle);
+
+        $users = Cache::remember(
+            $cacheKey,
+            now()->addSeconds(30),
+            fn (): array => $this->searchUsers($authUser, $tier, $query)
+        );
+
+        return response()->json([
+            'suggestions' => [],
+            'results' => [
+                'pages' => $pages,
+                'users' => $users,
+            ],
+        ]);
+    }
+
+    /**
+     * Search users by name, email, or phone if authorized and users module is installed.
+     *
+     * @return list<array<string, string>>
+     */
+    private function searchUsers(mixed $authUser, string $tier, string $query): array
+    {
+        if (! Route::has('admin.users.index')) {
+            return [];
+        }
+
+        if ($tier !== 'tier-1' && ! $authUser->can('users.view')) {
+            return [];
+        }
+
+        $canEdit = $tier === 'tier-1' || $authUser->can('users.edit');
+
+        return User::query()
+            ->select(['id', 'name', 'email', 'phone', 'avatar'])
+            ->where(static function ($q) use ($query): void {
+                $q->where('name', 'like', "%{$query}%")
+                    ->orWhere('email', 'like', "%{$query}%")
+                    ->orWhere('phone', 'like', "%{$query}%");
+            })
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->map(static fn (User $user): array => [
+                'name' => $user->name,
+                'subtitle' => (string) ($user->email ?: $user->phone ?: __('User')),
+                'avatar' => ! empty($user->avatar)
+                    ? asset('storage/'.$user->avatar)
+                    : asset('admin/img/avatars/default.png'),
+                'url' => ($canEdit && Route::has('admin.users.edit'))
+                    ? route('admin.users.edit', $user->id)
+                    : route('admin.users.index'),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Build authorized admin navigation items dynamically from config/admin-menu.php.
+     *
+     * @return list<array<string, string>>
+     */
+    private function getAuthorizedNavigationItems(mixed $authUser, string $tier): array
+    {
+        $items = [];
+        $menuItems = config('admin-menu', []);
+
+        foreach ($menuItems as $item) {
+            if (($item['type'] ?? 'item') === 'header') {
+                continue;
+            }
+
+            $children = $item['children'] ?? [];
+            if (! empty($children)) {
+                foreach ($children as $child) {
+                    $entry = $this->normalizeMenuItem($child, $authUser, $tier, (string) ($item['title'] ?? __('Navigation')));
+                    if ($entry !== null) {
+                        $items[] = $entry;
+                    }
+                }
+
+                continue;
+            }
+
+            $entry = $this->normalizeMenuItem($item, $authUser, $tier, (string) ($item['section'] ?? __('Quick Access')));
+            if ($entry !== null) {
+                $items[] = $entry;
+            }
+        }
+
+        if (Route::has('admin.profile.edit')) {
+            $items[] = [
+                'name' => __('My Profile'),
+                'subtitle' => __('Account & Security'),
+                'keywords' => 'profile password avatar security',
+                'icon' => 'tabler-user-circle',
+                'url' => route('admin.profile.edit'),
+                'group' => __('Account'),
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array<string, string>|null
+     */
+    private function normalizeMenuItem(array $item, mixed $authUser, string $tier, string $group): ?array
+    {
+        $permission = $item['permission'] ?? null;
+        if (is_string($permission) && $permission !== '' && $tier !== 'tier-1' && ! $authUser->can($permission)) {
+            return null;
+        }
+
+        $routeName = $item['route'] ?? null;
+        $url = null;
+        if (is_string($routeName) && Route::has($routeName)) {
+            $url = route($routeName);
+        } elseif (! empty($item['url']) && is_string($item['url'])) {
+            $url = $item['url'];
+        }
+
+        if ($url === null) {
+            return null;
+        }
+
+        $rawIcon = (string) ($item['icon'] ?? 'tabler-circle');
+        $icon = Str::after($rawIcon, 'ti ');
+
+        return [
+            'name' => __((string) ($item['title'] ?? 'Page')),
+            'subtitle' => __((string) ($item['subtitle'] ?? $group)),
+            'keywords' => (string) ($item['keywords'] ?? ($item['key'] ?? '')),
+            'icon' => $icon !== '' ? $icon : 'tabler-circle',
+            'url' => $url,
+            'group' => __($group),
+        ];
+    }
+
+    /**
+     * @param  list<array<string, string>>  $navigationItems
+     * @return array<string, list<array<string, string>>>
+     */
+    private function getDefaultSuggestions(array $navigationItems): array
+    {
+        return collect($navigationItems)
+            ->groupBy('group')
+            ->map(static fn ($group): array => $group->take(4)->map(static fn (array $item): array => [
+                'name' => $item['name'],
+                'icon' => $item['icon'],
+                'url' => $item['url'],
+            ])->values()->all())
+            ->take(2)
+            ->all();
+    }
+}

@@ -1,0 +1,143 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Activity Log Details'))
+@section('page_title', __('Activity Log Details'))
+
+@section('content')
+    @php
+        $properties = is_array($activityLog->properties) ? $activityLog->properties : [];
+        $hasDiff = isset($properties['old']) || isset($properties['new']);
+        $oldValues = is_array($properties['old'] ?? null) ? $properties['old'] : [];
+        $newValues = is_array($properties['new'] ?? null) ? $properties['new'] : [];
+        $allKeys = collect(array_merge(array_keys($oldValues), array_keys($newValues)))->unique();
+    @endphp
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="card-title mb-0">{{ __('Activity Log Details') }}</h5>
+                        <small class="text-body-secondary">{{ __('Audit event metadata and recorded property changes') }}</small>
+                    </div>
+                    <a class="btn btn-label-secondary" href="{{ route('admin.activity-logs.index') }}">
+                        <i class="icon-base ti tabler-arrow-back-up icon-xs me-1"></i>
+                        {{ __('Back to Activity Logs') }}
+                    </a>
+                </div>
+
+                <div class="card-body pt-6">
+                    <div class="row g-4 mb-6">
+                        <div class="col-md-6">
+                            <div class="border rounded p-4 bg-lighter h-100">
+                                <h6 class="fw-semibold mb-3 text-body-secondary">{{ __('Actor Info') }}</h6>
+                                <p class="mb-2">
+                                    <strong>{{ __('User:') }}</strong>
+                                    {{ $activityLog->user?->name ?? __('System') }}
+                                </p>
+                                <p class="mb-2">
+                                    <strong>{{ __('IP Address:') }}</strong>
+                                    <code>{{ $activityLog->ip_address ?: '-' }}</code>
+                                </p>
+                                <p class="mb-0">
+                                    <strong>{{ __('User Agent:') }}</strong>
+                                    <span class="text-body-secondary small">{{ $activityLog->user_agent ?: '-' }}</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="border rounded p-4 bg-lighter h-100">
+                                <h6 class="fw-semibold mb-3 text-body-secondary">{{ __('Event Info') }}</h6>
+                                <p class="mb-2">
+                                    <strong>{{ __('Action:') }}</strong>
+                                    <x-status-badge :status="(string) $activityLog->action" />
+                                </p>
+                                <p class="mb-2">
+                                    <strong>{{ __('Subject:') }}</strong>
+                                    {{ $activityLog->subject_type ? class_basename((string) $activityLog->subject_type).' #'.$activityLog->subject_id : '-' }}
+                                </p>
+                                <p class="mb-2">
+                                    <strong>{{ __('Created At:') }}</strong>
+                                    {{ $activityLog->created_at?->format('d M Y, h:i A') ?? '-' }}
+                                    @if ($activityLog->created_at)
+                                        ({{ $activityLog->created_at->diffForHumans() }})
+                                    @endif
+                                </p>
+                                <p class="mb-0">
+                                    <strong>{{ __('Description:') }}</strong>
+                                    {{ $activityLog->description ?: '-' }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border rounded p-4">
+                        <h6 class="fw-semibold mb-3 text-body-secondary">
+                            <i class="icon-base ti tabler-arrows-diff me-1"></i>
+                            {{ $hasDiff ? __('Changes (Old vs New Values)') : __('Recorded Properties') }}
+                        </h6>
+
+                        @if ($hasDiff)
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 25%">{{ __('Field') }}</th>
+                                            <th style="width: 37.5%" class="text-danger">
+                                                <i class="icon-base ti tabler-x me-1"></i> {{ __('Old Value') }}
+                                            </th>
+                                            <th style="width: 37.5%" class="text-success">
+                                                <i class="icon-base ti tabler-check me-1"></i> {{ __('New Value') }}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @forelse ($allKeys as $key)
+                                            @php
+                                                $oldVal = $oldValues[$key] ?? '-';
+                                                $newVal = $newValues[$key] ?? '-';
+                                                $oldStr = is_array($oldVal) ? json_encode($oldVal) : (string) $oldVal;
+                                                $newStr = is_array($newVal) ? json_encode($newVal) : (string) $newVal;
+                                            @endphp
+                                            <tr>
+                                                <td class="fw-semibold text-capitalize">{{ str_replace('_', ' ', (string) $key) }}</td>
+                                                <td class="text-body-secondary"><code>{{ $oldStr }}</code></td>
+                                                <td class="text-body-secondary"><code>{{ $newStr }}</code></td>
+                                            </tr>
+                                        @empty
+                                            <tr>
+                                                <td colspan="3" class="text-center text-body-secondary">{{ __('No changes recorded') }}</td>
+                                            </tr>
+                                        @endforelse
+                                    </tbody>
+                                </table>
+                            </div>
+                        @elseif ($properties !== [])
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th style="width: 30%">{{ __('Key') }}</th>
+                                            <th>{{ __('Value') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($properties as $key => $val)
+                                            <tr>
+                                                <td class="fw-semibold text-capitalize">{{ str_replace('_', ' ', (string) $key) }}</td>
+                                                <td><code>{{ is_array($val) ? json_encode($val) : (string) $val }}</code></td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <p class="text-body-secondary text-center mb-0">{{ __('No changes or metadata recorded.') }}</p>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

@@ -1,0 +1,50 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\View\Components;
+
+use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\View\Component;
+
+class UserInfo extends Component
+{
+    public ?string $avatarUrl = null;
+
+    public string $initials = 'S';
+
+    public string $badgeColor = 'primary';
+
+    public function __construct(
+        public mixed $user = null,
+        public ?string $subtitle = null,
+        public ?string $url = null,
+    ) {
+        if ($user && ! empty($user->avatar)) {
+            $this->avatarUrl = asset('storage/'.$user->avatar);
+        }
+
+        $name = (string) ($user->name ?? 'System');
+        $parts = array_values(array_filter(explode(' ', trim($name))));
+        $first = $parts !== [] ? mb_substr($parts[0], 0, 1) : 'S';
+        $second = count($parts) > 1 ? mb_substr($parts[1], 0, 1) : '';
+        $this->initials = mb_strtoupper($first.$second);
+
+        $colors = ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'dark'];
+        $seed = is_object($user) && isset($user->id) ? (int) $user->id : abs(crc32($name));
+        $this->badgeColor = $colors[$seed % count($colors)];
+    }
+
+    public function render(): View|Closure|string
+    {
+        return view('components.user-info', [
+            'user' => $this->user,
+            'avatarUrl' => $this->avatarUrl,
+            'initials' => $this->initials,
+            'badgeColor' => $this->badgeColor,
+            'subtitle' => $this->subtitle,
+            'url' => $this->url,
+        ]);
+    }
+}

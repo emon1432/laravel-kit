@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** v1.0 Released + Local Sandbox & Live Sync DX Complete
+- **Active Phase:** v1.0 Released + Local Sandbox + Full `jogajog-qr` Vuexy UI/Component & DataTable/AJAX Upgrade Complete
 - **Last Updated:** 2026-12-18
 
 ## Phase Checklist
@@ -45,3 +45,9 @@
   - Added `SyncCommand` (`php artisan kit:sync` with `--watch`, `--views-only`, `--symlink-assets`, `--skip-assets`, `--interval`).
   - Added `scripts/sandbox.sh` + Composer scripts (`sandbox:init`, `sandbox:reset`, `sandbox:sync`, `sandbox:watch`, `sandbox:serve`, `sandbox:dev`) managing an external sibling sandbox (`../laravel-kit-sandbox`) with Composer `path` symlink + SQLite + clean Git base snapshot (~2s tier reset).
   - Verified with `SyncCommandTest` + `ServiceProviderTest` (21 tests, 325 assertions passing), `Laravel Pint`, and live sandbox boot (28 routes).
+- [x] **Vuexy UI, Components, DataTable & AJAX Form Overhaul (`jogajog-qr` Reference)**
+  - Synced curated Vuexy core assets (`core.css`, `demo.css`, `config.js`, `main.js`, customizer SVGs, `flag-icons`) and vendor libs (`@algolia`, `@form-validation`, `bs-stepper`, `tagify`, `bootstrap-select`, `typeahead-js`, `bloodhound`, `cleave-zen`, `moment`, `iziToast`) into `assets/vuexy/` (9.0 MB).
+  - Upgraded layout stubs (`head`, `navbar`, `sidebar`, `footer`, `scripts`) with Global Live Search (`[CTRL + K]`), Clear Cache shortcut, unified `.common-datatable`, `.common-form` AJAX + `@form-validation`, and SweetAlert2 AJAX record actions.
+  - Added `ServerSideDatatable`, `GlobalSearchController`, `DashboardController::clearCache()`, and 7 reusable Blade components (`Actions`, `StatusBadge`, `UserInfo`, `FormActionButton`, `ContactInfo`, `TotalUsers`, `PermissionsViewModal`) across `VuexyInstaller` and `SyncCommand`.
+  - Upgraded Dashboard, Profile (hero banner + nav pills + timeline), Users (KPI cards + DataTable + `.common-form`), Roles (DataTable + grouped permission matrix), Settings (vertical `bs-stepper`), Contact Us (DataTable + 8/4 inquiry view), Activity Log (DataTable + diff `show` view), and added cross-DB `Trash` module (`TrashController`, `TrashModuleInstaller`, DataTable + restore & permanent delete).
+  - Verified with `Pest` (21 tests, 431 assertions), `Laravel Pint`, `composer validate --strict`, and live Tier-4 sandbox HTTP/AJAX smoke tests across 16 admin endpoints.

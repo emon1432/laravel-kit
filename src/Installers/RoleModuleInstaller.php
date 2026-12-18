@@ -70,6 +70,8 @@ final class RoleModuleInstaller
     [
         'key' => 'roles',
         'title' => 'Roles & Permissions',
+        'section' => 'User Management',
+        'order' => 30,
         'icon' => 'ti tabler-shield-lock',
         'route' => 'admin.roles.index',
         'active_pattern' => 'admin.roles.*',

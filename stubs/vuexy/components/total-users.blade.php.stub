@@ -1,0 +1,41 @@
+<ul class="list-unstyled d-flex align-items-center avatar-group mb-0">
+    @if ($users->isEmpty())
+        <li class="avatar pull-up">
+            <span
+                class="avatar-initial rounded-circle bg-label-secondary"
+                data-bs-toggle="tooltip"
+                data-bs-placement="top"
+                title="{{ __('No users assigned') }}"
+            >{{ __('0') }}</span>
+        </li>
+    @else
+        @foreach ($users as $user)
+            @php
+                $parts = array_values(array_filter(explode(' ', trim((string) $user->name))));
+                $initials = mb_strtoupper(($parts[0][0] ?? 'U').($parts[1][0] ?? ''));
+            @endphp
+            <li
+                data-bs-toggle="tooltip"
+                data-bs-placement="top"
+                title="{{ $user->name }}"
+                class="avatar pull-up"
+            >
+                @if (! empty($user->avatar))
+                    <img class="rounded-circle object-fit-cover" src="{{ asset('storage/'.$user->avatar) }}" alt="{{ $user->name }}" />
+                @else
+                    <span class="avatar-initial rounded-circle bg-label-primary">{{ $initials }}</span>
+                @endif
+            </li>
+        @endforeach
+        @if ($moreCount > 0)
+            <li class="avatar">
+                <span
+                    class="avatar-initial rounded-circle bg-label-info"
+                    data-bs-toggle="tooltip"
+                    data-bs-placement="top"
+                    title="{{ $moreCount }} {{ __('more') }}"
+                >+{{ $moreCount }}</span>
+            </li>
+        @endif
+    @endif
+</ul>

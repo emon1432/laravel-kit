@@ -1,11 +1,29 @@
+@php
+    $siteName = config('app.name');
+    $siteFavicon = null;
+
+    if (function_exists('setting')) {
+        try {
+            $siteName = (string) (setting('site_name', $siteName) ?: $siteName);
+            $siteFavicon = setting('site_favicon') ?: null;
+        } catch (\Throwable) {
+            // Settings table may not be migrated yet during initial setup.
+        }
+    }
+
+    $faviconUrl = ! empty($siteFavicon)
+        ? asset('storage/'.$siteFavicon)
+        : asset('admin/img/favicon/favicon.ico');
+@endphp
+
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
 <meta name="csrf-token" content="{{ csrf_token() }}" />
 <meta name="robots" content="noindex, nofollow" />
 
-<title>@yield('title', config('app.name').' - Admin')</title>
+<title>@hasSection('title')@yield('title') | {{ $siteName }}@else{{ $siteName }} - {{ __('Admin Panel') }}@endif</title>
 
-<link rel="icon" type="image/x-icon" href="{{ asset('admin/img/favicon/favicon.ico') }}" />
+<link rel="icon" type="image/x-icon" href="{{ $faviconUrl }}" />
 
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,17 +31,25 @@
 
 <link rel="stylesheet" href="{{ asset('admin/vendor/fonts/iconify-icons.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/fonts/fontawesome.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/fonts/flag-icons.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/libs/node-waves/node-waves.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/libs/pickr/pickr-themes.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/css/core.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/css/demo.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/libs/perfect-scrollbar/perfect-scrollbar.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/bs-stepper/bs-stepper.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/libs/sweetalert2/sweetalert2.css') }}" />
-<link rel="stylesheet" href="{{ asset('admin/vendor/libs/select2/select2.css') }}" />
-<link rel="stylesheet" href="{{ asset('admin/vendor/libs/flatpickr/flatpickr.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/css/pages/cards-advance.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/iziToast/iziToast.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/libs/datatables-bs5/datatables.bootstrap5.css') }}" />
 <link rel="stylesheet" href="{{ asset('admin/vendor/libs/datatables-responsive-bs5/responsive.bootstrap5.css') }}" />
-<link rel="stylesheet" href="{{ asset('css/iziToast.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/datatables-buttons-bs5/buttons.bootstrap5.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/select2/select2.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/tagify/tagify.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/bootstrap-select/bootstrap-select.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/typeahead-js/typeahead.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/@form-validation/form-validation.css') }}" />
+<link rel="stylesheet" href="{{ asset('admin/vendor/libs/flatpickr/flatpickr.css') }}" />
 
 <script src="{{ asset('admin/vendor/js/helpers.js') }}"></script>
 <script src="{{ asset('admin/vendor/js/template-customizer.js') }}"></script>

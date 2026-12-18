@@ -32,3 +32,12 @@
 - **Status:** Accepted
 - **Decision:** Keep the package repo free of any embedded Laravel app (Rule #2), and provide an external sibling sandbox (`../laravel-kit-sandbox`) managed by `scripts/sandbox.sh` + Composer scripts (`sandbox:init`, `sandbox:reset`, `sandbox:dev`) combined with a pure-PHP `php artisan kit:sync` command supporting `--watch`, `--views-only`, and `--symlink-assets`.
 - **Rationale:** Eliminates the slow "push to Git -> create fresh Laravel app -> install" feedback loop while preserving zero runtime dependencies and pure PHP 8.3+ tooling (no Node/chokidar required). Full tier resets take ~2 seconds via a clean Git base snapshot in the sandbox, and stub/UI edits sync in milliseconds.
+
+## ADR-006: `jogajog-qr` Vuexy UI, Reusable Blade Components, DataTable & AJAX Form Engine
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:** Adopt the `jogajog-qr` Vuexy admin UI architecture across `laravel-kit` stubs while keeping everything 100% tier-aware (Tier 1–4) and free of project-specific helper dependencies:
+  - Curated Vuexy core assets (`core.css`, `demo.css`, `config.js`, `main.js`, `img/customizer/`, `flag-icons.css`) plus `@algolia`, `@form-validation`, `bs-stepper`, `tagify`, `bootstrap-select`, `typeahead-js`, `bloodhound`, `cleave-zen`, `moment`, and `iziToast` (total ~9.0 MB).
+  - Unified frontend engine in `scripts.blade.php.stub`: `.common-datatable` (server-side DataTables with export dropdown & responsive modal), `.common-form` (`@form-validation` + AJAX `FormData` submission + inline 422 errors + `iziToast`), SweetAlert2 AJAX record actions (`.delete-record`, `.restore-record`, `.permanently-delete-record`, `.ajax-record-action`, plus `.js-delete-form`), `initSelect2()`, `Tagify`, `initAdminTooltips()`, password toggle, and `initAdminGlobalSearch()` (`[CTRL + K]`).
+  - Backend `App\Support\Datatable\ServerSideDatatable`, `GlobalSearchController`, `DashboardController::clearCache()`, and 7 reusable Blade components (`Actions`, `StatusBadge`, `UserInfo`, `FormActionButton`, `ContactInfo`, `TotalUsers`, `PermissionsViewModal`).
+- **Rationale:** Gives every scaffolded application the polished Vuexy look-and-feel, server-side DataTables, and smooth AJAX form UX out of the box across all 4 RBAC tiers without coupling to any single downstream app's helpers or database schema.

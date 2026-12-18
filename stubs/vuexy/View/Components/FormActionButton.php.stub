@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\View\Components;
+
+use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\View\Component;
+
+class FormActionButton extends Component
+{
+    public function __construct(
+        public string $resource = '',
+        public string $action = 'create',
+        public string $type = 'page',
+        public ?string $permissionPrefix = null,
+        public ?string $cancelUrl = null,
+    ) {}
+
+    public function render(): View|Closure|string
+    {
+        return view('components.form-action-button', [
+            'resource' => $this->resource,
+            'action' => $this->action,
+            'type' => $this->type,
+            'permissionPrefix' => $this->permissionPrefix,
+            'cancelUrl' => $this->cancelUrl,
+        ]);
+    }
+}

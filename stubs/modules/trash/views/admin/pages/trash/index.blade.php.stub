@@ -1,0 +1,47 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Trash'))
+@section('page_title', __('Trash'))
+
+@section('content')
+    @php
+        $isTierOne = config('kit.tier') === 'tier-1';
+        $canAnyAction = $isTierOne
+            || (auth()->user()?->can('trash.restore') ?? false)
+            || (auth()->user()?->can('trash.delete') ?? false);
+    @endphp
+
+    <div class="card">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h5 class="card-title mb-0">{{ __('Trash') }}</h5>
+                <small class="text-body-secondary">{{ __('Restore soft-deleted records or permanently remove them from the database.') }}</small>
+            </div>
+        </div>
+
+        <div class="card-datatable table-responsive">
+            <table
+                class="common-datatable table d-table"
+                data-url="{{ route('admin.trash.index') }}"
+                data-order='[[2, "desc"]]'
+                data-columns='[
+                    { "data": "info" },
+                    { "data": "model" },
+                    { "data": "deleted_at" }
+                    @if ($canAnyAction) , { "data": "actions", "orderable": false, "searchable": false } @endif
+                ]'
+            >
+                <thead class="border-top">
+                    <tr>
+                        <th>{{ __('Item') }}</th>
+                        <th>{{ __('Item Type') }}</th>
+                        <th>{{ __('Deleted At') }}</th>
+                        @if ($canAnyAction)
+                            <th class="text-end">{{ __('Actions') }}</th>
+                        @endif
+                    </tr>
+                </thead>
+            </table>
+        </div>
+    </div>
+@endsection

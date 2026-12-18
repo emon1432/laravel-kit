@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\View\Components;
+
+use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\View\Component;
+
+class PermissionsViewModal extends Component
+{
+    public function __construct(
+        public Model $role,
+    ) {}
+
+    public function render(): View|Closure|string
+    {
+        return view('components.permissions-view-modal', [
+            'role' => $this->role,
+            'permissionGroups' => config('permissions', []),
+        ]);
+    }
+}

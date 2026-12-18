@@ -40,7 +40,9 @@ final class ActivityLogModuleInstaller
     [
         'key' => 'activity-logs',
         'title' => 'Activity Logs',
-        'icon' => 'ti tabler-history',
+        'section' => 'System',
+        'order' => 50,
+        'icon' => 'ti tabler-activity',
         'route' => 'admin.activity-logs.index',
         'active_pattern' => 'admin.activity-logs.*',{$permissionLine}
     ],
@@ -51,12 +53,14 @@ PHP;
             ? <<<'PHP'
 Route::prefix('activity-logs')->name('activity-logs.')->controller(\App\Http\Controllers\Admin\ActivityLogController::class)->group(function (): void {
     Route::get('/', 'index')->middleware('permission:activity-logs.view')->name('index');
+    Route::get('/{activityLog}', 'show')->middleware('permission:activity-logs.view')->name('show');
     Route::delete('/{activityLog}', 'destroy')->middleware('permission:activity-logs.delete')->name('destroy');
 });
 PHP
             : <<<'PHP'
 Route::prefix('activity-logs')->name('activity-logs.')->controller(\App\Http\Controllers\Admin\ActivityLogController::class)->group(function (): void {
     Route::get('/', 'index')->name('index');
+    Route::get('/{activityLog}', 'show')->name('show');
     Route::delete('/{activityLog}', 'destroy')->name('destroy');
 });
 PHP;

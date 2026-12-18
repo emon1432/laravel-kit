@@ -6,6 +6,8 @@ return [
     [
         'key' => 'dashboard',
         'title' => 'Dashboard',
+        'section' => 'Home',
+        'order' => 10,
         'icon' => 'ti tabler-smart-home',
         'route' => 'admin.dashboard',
         'active_pattern' => 'admin.dashboard',

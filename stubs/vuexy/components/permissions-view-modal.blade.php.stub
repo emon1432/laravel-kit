@@ -1,0 +1,81 @@
+@php
+    $isSuperAdmin = method_exists($role, 'isSuperAdmin') && $role->isSuperAdmin();
+    $grantedPermissions = is_array($role->permissions) ? $role->permissions : [];
+    $hasWildcard = in_array('*', $grantedPermissions, true);
+@endphp
+
+<button
+    type="button"
+    class="btn btn-sm btn-label-primary"
+    data-bs-toggle="modal"
+    data-bs-target="#permissionsViewModal{{ $role->id }}"
+>
+    <i class="icon-base ti tabler-shield-check icon-xs me-1"></i>
+    {{ __('View') }}
+</button>
+
+<div class="modal fade" id="permissionsViewModal{{ $role->id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title">
+                    <i class="icon-base ti tabler-shield-lock me-2 text-primary"></i>
+                    {{ __('Permissions for') }} {{ $role->name }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Close') }}"></button>
+            </div>
+            <div class="modal-body">
+                @if ($isSuperAdmin || $hasWildcard)
+                    <div class="alert alert-label-primary d-flex align-items-center mb-0">
+                        <i class="icon-base ti tabler-crown me-2 icon-20px"></i>
+                        <span>{{ __('This role has unrestricted full system access.') }}</span>
+                    </div>
+                @elseif (! empty($permissionGroups))
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{{ __('Module') }}</th>
+                                    <th>
+                                        {{ __('Permissions') }}
+                                        <i
+                                            class="icon-base ti tabler-info-circle icon-xs ms-1"
+                                            data-bs-toggle="tooltip"
+                                            data-bs-placement="top"
+                                            title="{{ __('Green indicates granted permissions; muted indicates not granted') }}"
+                                        ></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($permissionGroups as $group => $actions)
+                                    <tr>
+                                        <td class="fw-medium text-capitalize">{{ str_replace(['-', '_'], ' ', (string) $group) }}</td>
+                                        <td>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                @foreach ($actions as $action)
+                                                    @php
+                                                        $permKey = $group.'.'.$action;
+                                                        $isGranted = in_array($permKey, $grantedPermissions, true);
+                                                    @endphp
+                                                    <span class="badge {{ $isGranted ? 'bg-label-success' : 'bg-label-secondary opacity-50' }} text-capitalize">
+                                                        {{ str_replace(['-', '_'], ' ', (string) $action) }}
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <p class="text-body-secondary text-center mb-0">{{ __('No permissions defined for this role.') }}</p>
+                @endif
+            </div>
+            <div class="modal-footer border-top">
+                <button type="button" class="btn btn-label-secondary" data-bs-dismiss="modal">{{ __('Close') }}</button>
+            </div>
+        </div>
+    </div>
+</div>

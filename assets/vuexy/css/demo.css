@@ -103,3 +103,41 @@
   text-align: center;
   margin-top: 1rem;
 }
+
+/*
+* Fix for .alert-icon rendering solid colored background boxes in Sneat/Vuexy
+******************************************************************************/
+.alert .alert-icon {
+  background-color: transparent !important;
+  border-radius: 0.375rem;
+}
+.alert-primary .alert-icon,
+.alert-label-primary .alert-icon {
+  color: var(--bs-primary) !important;
+}
+.alert-info .alert-icon,
+.alert-label-info .alert-icon {
+  color: var(--bs-info) !important;
+}
+.alert-success .alert-icon,
+.alert-label-success .alert-icon {
+  color: var(--bs-success) !important;
+}
+.alert-warning .alert-icon,
+.alert-label-warning .alert-icon {
+  color: var(--bs-warning) !important;
+}
+.alert-danger .alert-icon,
+.alert-label-danger .alert-icon {
+  color: var(--bs-danger) !important;
+}
+
+/* Hover Link Helpers */
+a.hover-primary {
+  transition: color 0.15s ease-in-out;
+}
+a.hover-primary:hover {
+  color: var(--bs-primary) !important;
+}
+
+

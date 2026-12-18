@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\View\Components;
+
+use Closure;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\View\Component;
+
+class TotalUsers extends Component
+{
+    /** @var Collection<int, mixed> */
+    public Collection $users;
+
+    public int $moreCount = 0;
+
+    public function __construct(
+        public Model $role,
+    ) {
+        if (method_exists($role, 'users')) {
+            $loaded = $role->relationLoaded('users')
+                ? $role->getRelation('users')
+                : $role->users()->take(4)->get();
+
+            $totalCount = isset($role->users_count)
+                ? (int) $role->users_count
+                : ($role->relationLoaded('users') ? $loaded->count() : $role->users()->count());
+
+            $this->users = $loaded->take(4)->values();
+            $this->moreCount = max(0, $totalCount - 4);
+        } else {
+            $this->users = collect();
+        }
+    }
+
+    public function render(): View|Closure|string
+    {
+        return view('components.total-users', [
+            'users' => $this->users,
+            'moreCount' => $this->moreCount,
+        ]);
+    }
+}

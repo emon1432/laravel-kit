@@ -26,7 +26,7 @@ class StatusBadge extends Component
     {
         return match (strtolower(trim($this->status))) {
             'active', 'created', 'success' => 'success',
-            'inactive', 'deleted', 'permanently deleted', 'failed' => 'danger',
+            'inactive', 'suspended', 'expired', 'deleted', 'permanently deleted', 'failed' => 'danger',
             'pending', 'new', 'unread', 'warning' => 'warning',
             'read', 'updated', 'info' => 'info',
             'replied', 'restored', 'primary' => 'primary',

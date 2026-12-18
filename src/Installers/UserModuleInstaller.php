@@ -102,6 +102,9 @@ Route::prefix('users')->name('users.')->controller(\App\Http\Controllers\Admin\U
     Route::get('/{user}/edit', 'edit')->middleware('permission:users.edit')->name('edit');
     Route::put('/{user}', 'update')->middleware('permission:users.edit')->name('update');
     Route::patch('/{user}/toggle-status', 'toggleStatus')->middleware('permission:users.edit')->name('toggle-status');
+    Route::patch('/{user}/suspend', 'suspend')->middleware('permission:users.edit')->name('suspend');
+    Route::patch('/{user}/unsuspend', 'unsuspend')->middleware('permission:users.edit')->name('unsuspend');
+    Route::post('/{user}/impersonate', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])->middleware('permission:users.edit')->name('impersonate');
     Route::delete('/{user}', 'destroy')->middleware('permission:users.delete')->name('destroy');
 });
 PHP
@@ -113,10 +116,19 @@ Route::prefix('users')->name('users.')->controller(\App\Http\Controllers\Admin\U
     Route::get('/{user}/edit', 'edit')->name('edit');
     Route::put('/{user}', 'update')->name('update');
     Route::patch('/{user}/toggle-status', 'toggleStatus')->name('toggle-status');
+    Route::patch('/{user}/suspend', 'suspend')->name('suspend');
+    Route::patch('/{user}/unsuspend', 'unsuspend')->name('unsuspend');
+    Route::post('/{user}/impersonate', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])->name('impersonate');
     Route::delete('/{user}', 'destroy')->name('destroy');
 });
 PHP;
 
         $this->routeInjector->injectIntoRouteFile('routes/admin.php', 'users', $routes);
+
+        $webRoutesPath = $base.DIRECTORY_SEPARATOR.'routes'.DIRECTORY_SEPARATOR.'web.php';
+        if (is_file($webRoutesPath)) {
+            $leaveRoute = "Route::post('/impersonate/leave', [\\App\\Http\\Controllers\\Admin\\ImpersonationController::class, 'leave'])->middleware(['web', 'auth'])->name('impersonate.leave');";
+            $this->routeInjector->injectIntoRouteFile('routes/web.php', 'impersonation-leave', $leaveRoute);
+        }
     }
 }

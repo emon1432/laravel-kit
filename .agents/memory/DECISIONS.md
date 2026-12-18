@@ -56,3 +56,12 @@
   - Upgraded `PortalInstaller` and Vuexy `sidebar`/`navbar` layout stubs to support per-portal menu configs (`config/{portal}-menu.php`) and portal brand titles via Blade `@section` overrides.
   - Added an optional `invitations` module (`Invitation`, `UserInvitationNotification`, `CreateInvitationAction`, `AcceptInvitationAction`, `InvitationController`, `InvitationAcceptController`) supporting standard, multi-group, and scoped role assignments.
 - **Rationale:** Keeps Multi-Portal apps (Hospital, School, Job Portal) free of polymorphic tenant-scoping complexity while giving Scoped SaaS / Multi-Branch apps a complete session/prefix workspace switcher and team invitation workflow out of the box.
+
+## ADR-009: Phase 3 — Sanctum API Layer, Auth Hardening & User Lifecycle Operations
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:**
+  - Added `ApiAuthInstaller` and `stubs/api/` (`ApiResponse`, `ApiLoginRequest`, `ApiRegisterRequest`, `Api\V1\AuthController`, `routes/api.php` mounted at `/api/v1`) supporting Sanctum token issuance mapped from RBAC permissions, registration mode enforcement (`disabled`, `open`, `approval`, `invite-only`), and JSON-aware `EnsureUserIsActive` 403 responses.
+  - Hardened Fortify stubs (`User`, `fortify.php`, `FortifyServiceProvider`, `CreateNewUser`) to support `login_field` (`email`, `phone`, `both`), optional Email Verification (`MustVerifyEmail`), optional Two-Factor Auth (`TwoFactorAuthenticatable`), `auth_layout` (`basic`, `cover`), and approval-pending signups (`status: pending`).
+  - Added User Lifecycle Operations (`SuspendUserAction` revoking active DB sessions & Sanctum tokens with `suspended_at` + `suspension_reason`, `ImpersonationController` with activity audit logging + global Vuexy impersonation banner and 1-click exit).
+- **Rationale:** Completes Tier 6 (`API-First + Admin`) and equips every preset with production-grade security, account lifecycle controls, and cross-channel authentication without adding runtime package dependencies.

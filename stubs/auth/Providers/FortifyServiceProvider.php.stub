@@ -34,15 +34,29 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetPasswordView(static fn (Request $request) => view('admin.auth.reset-password', ['request' => $request]));
 
         Fortify::authenticateUsing(static function (Request $request): ?User {
-            $user = User::query()
-                ->where('email', Str::lower((string) $request->input('email')))
-                ->first();
+            {{FORTIFY_USER_LOOKUP}}
 
             if ($user === null || ! Hash::check((string) $request->input('password'), (string) $user->password)) {
                 return null;
             }
 
-            if (($user->status ?? 'active') !== 'active') {
+            if ($user->isSuspended()) {
+                $reason = $user->suspension_reason
+                    ? __('Your account has been suspended: :reason', ['reason' => $user->suspension_reason])
+                    : __('Your account has been suspended. Please contact an administrator.');
+
+                throw ValidationException::withMessages([
+                    Fortify::username() => [$reason],
+                ]);
+            }
+
+            if ($user->isPendingApproval()) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => [__('Your account is pending administrator approval.')],
+                ]);
+            }
+
+            if (! $user->isActive()) {
                 throw ValidationException::withMessages([
                     Fortify::username() => [__('Your account is currently inactive. Please contact an administrator.')],
                 ]);

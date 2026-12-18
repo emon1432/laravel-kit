@@ -20,6 +20,12 @@ return new class extends Migration
             if (! Schema::hasColumn('users', 'status')) {
                 $table->string('status', 20)->default('active')->index()->after('avatar');
             }
+            if (! Schema::hasColumn('users', 'suspended_at')) {
+                $table->timestamp('suspended_at')->nullable()->after('status');
+            }
+            if (! Schema::hasColumn('users', 'suspension_reason')) {
+                $table->string('suspension_reason', 500)->nullable()->after('suspended_at');
+            }
             {{USER_TYPE_COLUMN}}
             if (! Schema::hasColumn('users', 'deleted_at')) {
                 $table->softDeletes();
@@ -31,7 +37,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table): void {
             $columns = array_filter(
-                ['phone', 'avatar', 'status', 'user_type', 'deleted_at'],
+                ['phone', 'avatar', 'status', 'suspended_at', 'suspension_reason', 'user_type', 'deleted_at'],
                 static fn (string $column): bool => Schema::hasColumn('users', $column),
             );
 

@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Throwable;
+
+class ImpersonationController extends Controller
+{
+    public function start(Request $request, User $user): RedirectResponse
+    {
+        $actor = $request->user();
+
+        if ($actor === null) {
+            abort(403, __('Unauthorized action.'));
+        }
+
+        if ($actor->getKey() === $user->getKey()) {
+            notify()->error(__('You cannot impersonate your own account.'), __('Error'));
+
+            return back();
+        }
+
+        if ($request->session()->has('kit.impersonator_id')) {
+            notify()->error(__('You are already impersonating another user. Leave impersonation first.'), __('Error'));
+
+            return back();
+        }
+
+        $targetIsSuperAdmin = method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin();
+        $actorIsSuperAdmin = method_exists($actor, 'isSuperAdmin') && $actor->isSuperAdmin();
+
+        if ($targetIsSuperAdmin && ! $actorIsSuperAdmin) {
+            abort(403, __('You cannot impersonate a Super Admin account.'));
+        }
+
+        $request->session()->put('kit.impersonator_id', $actor->getKey());
+        $request->session()->put('kit.impersonator_name', $actor->name);
+
+        $this->logImpersonation($actor, $user, $request);
+
+        Auth::guard('web')->login($user);
+
+        if (method_exists($user, 'primaryPortalPrefix')) {
+            $portalPrefix = $user->primaryPortalPrefix();
+            if ($portalPrefix !== null && $portalPrefix !== '') {
+                return redirect('/'.trim($portalPrefix, '/').'/dashboard');
+            }
+        }
+
+        $rbacMode = (string) (config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard'));
+        $adminPrefix = trim((string) config('kit.admin_prefix', 'admin'), '/');
+
+        if ($rbacMode === 'none' || ($user->user_type ?? 'admin') === 'admin') {
+            return redirect('/'.$adminPrefix.'/dashboard');
+        }
+
+        return redirect('/');
+    }
+
+    public function leave(Request $request): RedirectResponse
+    {
+        $impersonatorId = $request->session()->pull('kit.impersonator_id');
+        $request->session()->forget('kit.impersonator_name');
+
+        if (! is_numeric($impersonatorId)) {
+            return redirect('/');
+        }
+
+        $admin = User::query()->find((int) $impersonatorId);
+
+        if ($admin === null) {
+            Auth::guard('web')->logout();
+
+            return redirect()->route('login');
+        }
+
+        Auth::guard('web')->login($admin);
+
+        if (function_exists('notify')) {
+            notify()->success(__('Returned to your original account.'), __('Success'));
+        }
+
+        if (\Illuminate\Support\Facades\Route::has('admin.users.index')) {
+            return redirect()->route('admin.users.index');
+        }
+
+        $adminPrefix = trim((string) config('kit.admin_prefix', 'admin'), '/');
+
+        return redirect('/'.$adminPrefix.'/dashboard');
+    }
+
+    private function logImpersonation(User $actor, User $target, Request $request): void
+    {
+        try {
+            if (! class_exists(\App\Models\ActivityLog::class) || ! Schema::hasTable('activity_logs')) {
+                return;
+            }
+
+            \App\Models\ActivityLog::query()->create([
+                'user_id' => $actor->getKey(),
+                'action' => 'impersonated',
+                'subject_type' => User::class,
+                'subject_id' => $target->getKey(),
+                'description' => "Started impersonating {$target->email}",
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Failed to record impersonation audit log.', [
+                'actor_id' => $actor->getKey(),
+                'target_id' => $target->getKey(),
+                'exception' => $e->getMessage(),
+            ]);
+        }
+    }
+}

@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\ApiLoginRequest;
+use App\Http\Requests\Api\ApiRegisterRequest;
+use App\Models\User;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+
+class AuthController extends Controller
+{
+    use ApiResponse;
+
+    public function login(ApiLoginRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $identifier = trim((string) $validated['email']);
+
+        $user = User::query()
+            ->where('email', Str::lower($identifier))
+            ->orWhere('phone', $identifier)
+            ->first();
+
+        if ($user === null || ! Hash::check((string) $validated['password'], (string) $user->password)) {
+            return $this->apiError(__('Invalid credentials.'), 401);
+        }
+
+        if ($user->isSuspended()) {
+            $reason = $user->suspension_reason
+                ? __('Your account has been suspended: :reason', ['reason' => $user->suspension_reason])
+                : __('Your account has been suspended. Please contact an administrator.');
+
+            return $this->apiError($reason, 403);
+        }
+
+        if ($user->isPendingApproval()) {
+            return $this->apiError(__('Your account is pending administrator approval.'), 403);
+        }
+
+        if (! $user->isActive()) {
+            return $this->apiError(__('Your account is currently inactive. Please contact an administrator.'), 403);
+        }
+
+        $deviceName = trim((string) ($validated['device_name'] ?? '')) ?: ($request->userAgent() ?: 'api-token');
+        $abilities = $this->resolveTokenAbilities($user);
+        $token = $user->createToken(Str::limit($deviceName, 100, ''), $abilities)->plainTextToken;
+
+        return $this->apiSuccess([
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'abilities' => $abilities,
+            'user' => $this->formatUser($user),
+        ], __('Authenticated successfully.'));
+    }
+
+    public function register(ApiRegisterRequest $request): JsonResponse
+    {
+        $registrationMode = (string) config('kit.capabilities.registration', 'open');
+
+        if (in_array($registrationMode, ['disabled', 'invite-only'], true)) {
+            return $this->apiError(__('Public registration is disabled.'), 403);
+        }
+
+        $validated = $request->validated();
+        $requiresApproval = $registrationMode === 'approval';
+
+        $user = DB::transaction(static function () use ($validated, $requiresApproval): User {
+            $user = User::query()->create([
+                'name' => trim((string) $validated['name']),
+                'email' => Str::lower(trim((string) $validated['email'])),
+                'password' => Hash::make((string) $validated['password']),
+                'status' => $requiresApproval ? 'pending' : 'active',
+                {{API_REGISTER_EXTRA_ATTRIBUTES}}
+            ]);
+
+            {{API_REGISTER_POST_CREATE}}
+
+            return $user;
+        });
+
+        if ($requiresApproval) {
+            return $this->apiSuccess([
+                'requires_approval' => true,
+                'user' => $this->formatUser($user),
+            ], __('Registration submitted. Your account is pending administrator approval.'), 201);
+        }
+
+        $deviceName = trim((string) ($validated['device_name'] ?? '')) ?: ($request->userAgent() ?: 'api-token');
+        $abilities = $this->resolveTokenAbilities($user);
+        $token = $user->createToken(Str::limit($deviceName, 100, ''), $abilities)->plainTextToken;
+
+        return $this->apiSuccess([
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'abilities' => $abilities,
+            'user' => $this->formatUser($user),
+        ], __('Registered successfully.'), 201);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        if ($user === null) {
+            return $this->apiError(__('Unauthenticated.'), 401);
+        }
+
+        return $this->apiSuccess([
+            'user' => $this->formatUser($user),
+            'abilities' => $this->resolveTokenAbilities($user),
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $token = $request->user()?->currentAccessToken();
+
+        if ($token !== null && method_exists($token, 'delete')) {
+            $token->delete();
+        }
+
+        return $this->apiSuccess(null, __('Logged out successfully.'));
+    }
+
+    public function logoutAll(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user !== null && method_exists($user, 'tokens')) {
+            $user->tokens()->delete();
+        }
+
+        return $this->apiSuccess(null, __('Logged out from all devices.'));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveTokenAbilities(User $user): array
+    {
+        $rbacMode = (string) (config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard'));
+        if ($rbacMode === 'none') {
+            return ['*'];
+        }
+
+        if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+            return ['*'];
+        }
+
+        $abilities = [];
+
+        if (method_exists($user, 'cachedScopedRoles')) {
+            foreach ($user->cachedScopedRoles() as $entry) {
+                $abilities = array_merge($abilities, (array) ($entry['permissions'] ?? []));
+            }
+        } elseif (method_exists($user, 'cachedGroupRoles')) {
+            foreach ($user->cachedGroupRoles() as $entry) {
+                $abilities = array_merge($abilities, (array) ($entry['permissions'] ?? []));
+            }
+        } elseif (method_exists($user, 'cachedPermissions')) {
+            $abilities = array_merge($abilities, (array) $user->cachedPermissions());
+        } elseif (method_exists($user, 'roles')) {
+            foreach ($user->roles()->where('status', 'active')->get() as $role) {
+                $abilities = array_merge($abilities, (array) ($role->permissions ?? []));
+            }
+        }
+
+        $unique = array_values(array_unique(array_filter(array_map('strval', $abilities))));
+
+        return $unique !== [] ? $unique : ['basic'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formatUser(User $user): array
+    {
+        return [
+            'id' => $user->getKey(),
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'status' => $user->status ?? 'active',
+            'avatar' => $user->avatar ? asset('storage/'.$user->avatar) : null,
+            'email_verified_at' => $user->email_verified_at?->toISOString(),
+        ];
+    }
+}

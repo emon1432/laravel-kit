@@ -17,6 +17,24 @@
             @include('admin.layouts.includes.sidebar')
 
             <div class="layout-page">
+                @if (session()->has('kit.impersonator_id') && \Illuminate\Support\Facades\Route::has('impersonate.leave'))
+                    <div class="bg-warning text-dark py-2 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2 small fw-medium">
+                            <i class="icon-base ti tabler-user-exclamation icon-18px"></i>
+                            <span>
+                                {{ __('You are currently impersonating :name', ['name' => auth()->user()?->name ?? __('User')]) }}
+                                ({{ auth()->user()?->email ?? '' }})
+                            </span>
+                        </div>
+                        <form method="POST" action="{{ route('impersonate.leave') }}" class="mb-0">
+                            @csrf
+                            <button type="submit" class="btn btn-xs btn-dark">
+                                <i class="icon-base ti tabler-logout-2 icon-14px me-1"></i>{{ __('Leave Impersonation') }}
+                            </button>
+                        </form>
+                    </div>
+                @endif
+
                 @include('admin.layouts.includes.navbar')
 
                 <div class="content-wrapper">

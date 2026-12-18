@@ -33,7 +33,7 @@ class CreateNewUser implements CreatesNewUsers
                 'name' => (string) $input['name'],
                 'email' => strtolower((string) $input['email']),
                 'password' => Hash::make((string) $input['password']),
-                'status' => 'active',
+                'status' => '{{NEW_USER_INITIAL_STATUS}}',
                 {{NEW_USER_EXTRA_ATTRIBUTES}}
             ]);
 

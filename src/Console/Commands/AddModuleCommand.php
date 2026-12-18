@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Emon1432\LaravelKit\Console\Commands;
 
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
+use Emon1432\LaravelKit\Installers\ApiAuthInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
+use Emon1432\LaravelKit\Installers\FortifyInstaller;
 use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
 use Emon1432\LaravelKit\Installers\SettingsModuleInstaller;
 use Emon1432\LaravelKit\Installers\TrashModuleInstaller;
+use Emon1432\LaravelKit\Support\KitBlueprint;
 use Emon1432\LaravelKit\Support\KitManifest;
 use Emon1432\LaravelKit\Support\MenuInjector;
 use Emon1432\LaravelKit\Support\PermissionInjector;
@@ -23,7 +26,7 @@ use function Laravel\Prompts\select;
 final class AddModuleCommand extends Command
 {
     protected $signature = 'kit:add
-        {module? : Module slug to install (settings, contact-us, activity-log, trash, invitations)}
+        {module? : Module slug to install (settings, contact-us, activity-log, trash, invitations, api-auth)}
         {--path= : Custom target application base path}';
 
     protected $description = 'Add an optional laravel-kit module to an existing project.';
@@ -51,6 +54,7 @@ final class AddModuleCommand extends Command
                     'activity-log' => 'Activity Log (Audit trail + LogsActivity trait)',
                     'trash' => 'Trash (Restore or permanently delete soft-deleted records)',
                     'invitations' => 'Invitations (Email invite links + scoped/role assignment)',
+                    'api-auth' => 'Sanctum API Auth (/api/v1/auth/* endpoints + HasApiTokens)',
                 ],
             );
         }
@@ -65,6 +69,23 @@ final class AddModuleCommand extends Command
         $permissionInjector = new PermissionInjector($files, $basePath);
         $providerInjector = new ProviderInjector($files, $basePath);
 
+        if ($module === 'api-auth') {
+            $updatedBlueprint = $blueprint->withOverrides([
+                'channels' => array_values(array_unique(array_merge($blueprint->channels(), [KitBlueprint::CHANNEL_API]))),
+                'modules' => array_values(array_unique(array_merge($blueprint->modules, ['api-auth']))),
+            ]);
+
+            (new FortifyInstaller($files, $publisher, $routeInjector, $providerInjector, $basePath))
+                ->install($updatedBlueprint, null, true);
+            (new ApiAuthInstaller($publisher, $routeInjector, $basePath))
+                ->install($updatedBlueprint, true);
+
+            $manifest->writeBlueprint($updatedBlueprint);
+            $this->components->info("Module [api-auth] installed successfully for {$tier}. Ensure `laravel/sanctum` is installed and run `php artisan migrate`.");
+
+            return self::SUCCESS;
+        }
+
         match ($module) {
             'settings' => (new SettingsModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $providerInjector, $basePath))->install($blueprint, true),
             'contact-us' => (new ContactModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
@@ -75,7 +96,7 @@ final class AddModuleCommand extends Command
         };
 
         if (! in_array($module, ['settings', 'contact-us', 'activity-log', 'trash', 'invitations'], true)) {
-            $this->components->error("Unknown module [{$module}]. Available modules: settings, contact-us, activity-log, trash, invitations.");
+            $this->components->error("Unknown module [{$module}]. Available modules: settings, contact-us, activity-log, trash, invitations, api-auth.");
 
             return self::FAILURE;
         }

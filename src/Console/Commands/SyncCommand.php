@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Emon1432\LaravelKit\Console\Commands;
 
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
+use Emon1432\LaravelKit\Installers\ApiAuthInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
 use Emon1432\LaravelKit\Installers\FortifyInstaller;
 use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
@@ -290,6 +291,10 @@ final class SyncCommand extends Command
             foreach ($blueprint->scaffoldablePortals() as $portalSlug) {
                 $portalInstaller->install($portalSlug, true);
             }
+        }
+
+        if ($blueprint->hasApiChannel() || in_array('api-auth', $modules, true)) {
+            (new ApiAuthInstaller($publisher, $routeInjector, $basePath))->install($blueprint, true);
         }
     }
 

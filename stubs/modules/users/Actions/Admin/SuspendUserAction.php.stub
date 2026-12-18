@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Admin;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+final readonly class SuspendUserAction
+{
+    public function suspend(User $user, ?string $reason = null): void
+    {
+        DB::transaction(static function () use ($user, $reason): void {
+            $user->update([
+                'status' => 'suspended',
+                'suspended_at' => now(),
+                'suspension_reason' => $reason !== null && trim($reason) !== '' ? trim($reason) : null,
+            ]);
+
+            if (Schema::hasTable('sessions')) {
+                DB::table('sessions')->where('user_id', $user->getKey())->delete();
+            }
+
+            if (method_exists($user, 'tokens')) {
+                $user->tokens()->delete();
+            }
+        });
+    }
+
+    public function unsuspend(User $user): void
+    {
+        $user->update([
+            'status' => 'active',
+            'suspended_at' => null,
+            'suspension_reason' => null,
+        ]);
+    }
+}

@@ -32,6 +32,7 @@ final class FortifyInstaller
         $hasPublicRegistration = $blueprint->hasPublicRegistration();
         $usesUserType = $blueprint->usesUserTypeColumn();
         $usesRoleGroups = $blueprint->usesRoleGroups();
+        $authFeatures = $blueprint->authFeatures;
 
         // 1. Users table enhancement migration
         $userTypeColumn = $usesUserType
@@ -69,6 +70,10 @@ final class FortifyInstaller
             ],
         };
 
+        $hasApi = $blueprint->hasApiChannel();
+        $hasEmailVerification = (bool) ($authFeatures['email_verification'] ?? false);
+        $hasTwoFactor = (bool) ($authFeatures['two_factor'] ?? false);
+
         $this->publisher->publish(
             'auth/Models/User.php.stub',
             $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Models'.DIRECTORY_SEPARATOR.'User.php',
@@ -76,17 +81,31 @@ final class FortifyInstaller
                 'USER_TRAIT_IMPORT' => $traitImport,
                 'USER_TRAIT_USE' => $traitUse,
                 'USER_FILLABLE_EXTRA' => $fillableExtra,
+                'USER_SANCTUM_IMPORT' => $hasApi ? 'use Laravel\Sanctum\HasApiTokens;' : '',
+                'USER_SANCTUM_USE' => $hasApi ? 'use HasApiTokens;' : '',
+                'USER_VERIFY_EMAIL_IMPORT' => $hasEmailVerification ? 'use Illuminate\Contracts\Auth\MustVerifyEmail;' : '',
+                'USER_IMPLEMENTS' => $hasEmailVerification ? ' implements MustVerifyEmail' : '',
+                'USER_TWO_FACTOR_IMPORT' => $hasTwoFactor ? 'use Laravel\Fortify\TwoFactorAuthenticatable;' : '',
+                'USER_TWO_FACTOR_USE' => $hasTwoFactor ? 'use TwoFactorAuthenticatable;' : '',
             ],
             $overwrite,
         );
 
         // 3. Fortify config
+        $loginField = (string) ($authFeatures['login_field'] ?? 'email');
+        $usernameField = $loginField === 'phone' ? 'phone' : 'email';
+        $authLayout = (string) ($authFeatures['auth_layout'] ?? 'basic');
+
         $this->publisher->publish(
             'auth/config/fortify.php.stub',
             $base.DIRECTORY_SEPARATOR.'config'.DIRECTORY_SEPARATOR.'fortify.php',
             [
                 'ADMIN_PREFIX' => $resolvedPrefix,
+                'FORTIFY_USERNAME_FIELD' => $usernameField,
+                'FORTIFY_AUTH_LAYOUT' => $authLayout,
                 'FORTIFY_REGISTRATION_FEATURE' => $hasPublicRegistration ? 'Features::registration(),' : '// Public registration disabled for this blueprint.',
+                'FORTIFY_EMAIL_VERIFICATION_FEATURE' => $hasEmailVerification ? 'Features::emailVerification(),' : '// Email verification disabled.',
+                'FORTIFY_TWO_FACTOR_FEATURE' => $hasTwoFactor ? "Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true])," : '// Two-factor authentication disabled.',
             ],
             $overwrite,
         );
@@ -115,6 +134,7 @@ final class FortifyInstaller
                 'auth/Actions/Fortify/CreateNewUser.php.stub',
                 $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Actions'.DIRECTORY_SEPARATOR.'Fortify'.DIRECTORY_SEPARATOR.'CreateNewUser.php',
                 [
+                    'NEW_USER_INITIAL_STATUS' => $blueprint->requiresRegistrationApproval() ? 'pending' : 'active',
                     'NEW_USER_EXTRA_ATTRIBUTES' => $extraAttrs,
                     'NEW_USER_POST_CREATE' => $postCreate,
                 ],
@@ -127,10 +147,34 @@ final class FortifyInstaller
             ? 'Fortify::createUsersUsing(\App\Actions\Fortify\CreateNewUser::class);'
             : '// Public registration disabled.';
 
+        $userLookup = match ($loginField) {
+            'phone' => <<<'PHP'
+$identifier = trim((string) $request->input(Fortify::username()));
+            $user = User::query()
+                ->where('phone', $identifier)
+                ->first();
+PHP,
+            'both' => <<<'PHP'
+$identifier = trim((string) $request->input(Fortify::username()));
+            $user = User::query()
+                ->where('email', Str::lower($identifier))
+                ->orWhere('phone', $identifier)
+                ->first();
+PHP,
+            default => <<<'PHP'
+$user = User::query()
+                ->where('email', Str::lower((string) $request->input('email')))
+                ->first();
+PHP,
+        };
+
         $this->publisher->publish(
             'auth/Providers/FortifyServiceProvider.php.stub',
             $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Providers'.DIRECTORY_SEPARATOR.'FortifyServiceProvider.php',
-            ['FORTIFY_CREATE_NEW_USER' => $createNewUserBinding],
+            [
+                'FORTIFY_CREATE_NEW_USER' => $createNewUserBinding,
+                'FORTIFY_USER_LOOKUP' => $userLookup,
+            ],
             $overwrite,
         );
 

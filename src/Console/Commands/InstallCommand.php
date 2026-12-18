@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Emon1432\LaravelKit\Console\Commands;
 
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
+use Emon1432\LaravelKit\Installers\ApiAuthInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
 use Emon1432\LaravelKit\Installers\FortifyInstaller;
 use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
@@ -42,6 +43,10 @@ final class InstallCommand extends Command
         {--rbac= : Override RBAC mode (none, standard, multi-group, scoped)}
         {--registration= : Override public registration mode (disabled, open, approval, invite-only)}
         {--channels= : Override auth channels (comma-separated: web,api)}
+        {--login-field= : Login identifier field (email, phone, both)}
+        {--auth-layout= : Vuexy auth layout (basic, cover)}
+        {--email-verification : Enable Fortify email verification}
+        {--two-factor : Enable Fortify two-factor authentication}
         {--quality= : Engineering quality profile (standard, strict)}
         {--prefix= : Admin URL prefix (default: admin)}
         {--modules= : Comma-separated optional modules (settings,contact-us,activity-log,trash,invitations)}
@@ -93,14 +98,16 @@ final class InstallCommand extends Command
         // 5. Default Super Admin Account
         [$adminName, $adminEmail, $adminPassword] = $this->resolveAdminCredentials();
 
-        // 6. Composer Dependencies (Fortify & lara-izitoast)
+        // 6. Composer Dependencies (Fortify, lara-izitoast & optional Sanctum)
         if (! (bool) $this->option('skip-composer')) {
-            $this->components->task('Installing laravel/fortify & appslabke/lara-izitoast', function () use ($files, $basePath): void {
+            $packages = ['laravel/fortify', 'appslabke/lara-izitoast'];
+            if ($blueprint->hasApiChannel()) {
+                $packages[] = 'laravel/sanctum';
+            }
+
+            $this->components->task('Installing '.implode(', ', $packages), function () use ($files, $basePath, $packages): void {
                 $composer = new ComposerHelper($files, $basePath);
-                $composer->requirePackages([
-                    'laravel/fortify',
-                    'appslabke/lara-izitoast',
-                ]);
+                $composer->requirePackages($packages);
             });
 
             if (class_exists('LaraIzitoast\\LaraIzitoastServiceProvider')) {
@@ -194,6 +201,14 @@ final class InstallCommand extends Command
             }
         }
 
+        // 10b. Sanctum API Auth Layer
+        if ($blueprint->hasApiChannel()) {
+            $installedModules[] = 'api-auth';
+            $this->components->task('Installing Sanctum API Auth layer (/api/v1/auth/*)', function () use ($publisher, $routeInjector, $basePath, $blueprint): void {
+                (new ApiAuthInstaller($publisher, $routeInjector, $basePath))->install($blueprint, true);
+            });
+        }
+
         // 11. Write Kit Manifest (config/kit.php)
         $finalBlueprint = $blueprint->withOverrides([
             'modules' => array_values(array_unique($installedModules)),
@@ -277,6 +292,29 @@ final class InstallCommand extends Command
         $qualityOpt = $this->option('quality');
         if (is_string($qualityOpt) && trim($qualityOpt) !== '') {
             $overrides['quality_profile'] = trim($qualityOpt);
+        }
+
+        $authFeatureOverrides = [];
+        $loginFieldOpt = $this->option('login-field');
+        if (is_string($loginFieldOpt) && trim($loginFieldOpt) !== '') {
+            $authFeatureOverrides['login_field'] = trim($loginFieldOpt);
+        }
+
+        $authLayoutOpt = $this->option('auth-layout');
+        if (is_string($authLayoutOpt) && trim($authLayoutOpt) !== '') {
+            $authFeatureOverrides['auth_layout'] = trim($authLayoutOpt);
+        }
+
+        if ((bool) $this->option('email-verification')) {
+            $authFeatureOverrides['email_verification'] = true;
+        }
+
+        if ((bool) $this->option('two-factor')) {
+            $authFeatureOverrides['two_factor'] = true;
+        }
+
+        if ($authFeatureOverrides !== []) {
+            $overrides['auth_features'] = $authFeatureOverrides;
         }
 
         if ($overrides !== []) {

@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** v2.0 Phase 2 Complete (Multi-Portal vs Scoped RBAC Split, Portal Menus, Scope Switcher, Invitation System) — Next: Phase 3 (Auth Hardening, Sanctum API Layer & User Lifecycle Ops)
+- **Active Phase:** v2.0 Phase 3 Complete (Sanctum API Auth Layer, Auth Hardening, User Impersonation & Suspension) — Next: Phase 4 (Productivity Generators & Modules)
 - **Last Updated:** 2026-12-18
 
 ## Phase Checklist
@@ -63,7 +63,11 @@
   - Upgraded `PortalInstaller` + Vuexy `sidebar`/`navbar` layout stubs to publish and render per-portal menu configs (`config/{portal}-menu.php`), portal brand titles via Blade `@section` overrides, and a conditional Workspace Switcher dropdown.
   - Added full `invitations` module (`stubs/modules/invitations/`, `InvitationModuleInstaller`, `Invitation`, `UserInvitationNotification`, `CreateInvitationAction`, `AcceptInvitationAction`, `InvitationController`, `InvitationAcceptController`, Vuexy `index` + `accept-invitation` views) wired into `kit:install`, `kit:add`, and `kit:sync`.
   - Verified with `Pest` (30 tests, 879 assertions, including `php -l` syntax checks across all tiers/modules) & `Laravel Pint`.
-- [ ] **v2.0 Phase 3: Auth Hardening, Sanctum API Layer & User Lifecycle Ops** — Sanctum `/api/v1/auth/*`, Approval/Invite-Only registration, Email Verification, 2FA, User Impersonation, Suspension + Session/Token Revoke.
+- [x] **v2.0 Phase 3: Auth Hardening, Sanctum API Layer & User Lifecycle Ops**
+  - Hardened Fortify auth stubs (`User` migration/model with `suspended_at` + `suspension_reason`, `isSuspended()`, `isPendingApproval()`, `isActive()`, `fortify.php`, `CreateNewUser`, `FortifyServiceProvider`, JSON-aware `EnsureUserIsActive`) supporting `login_field` (`email`, `phone`, `both`), `auth_layout` (`basic`, `cover`), optional Email Verification, optional 2FA, and approval-pending signups.
+  - Added `ApiAuthInstaller` and `stubs/api/` (`ApiResponse`, `ApiLoginRequest`, `ApiRegisterRequest`, `Api\V1\AuthController`, `routes/api.php` at `/api/v1/auth/*`) with Sanctum token abilities mapped from RBAC permissions, wired into `kit:install`, `kit:add api-auth`, and `kit:sync`.
+  - Added User Lifecycle Ops (`SuspendUserAction` revoking active DB sessions & Sanctum tokens, `ImpersonationController` with `ActivityLog` audit + global Vuexy impersonation banner in `app.blade.php`, and datatable action buttons in `UserController`).
+  - Verified with `Pest` (33 tests, 1103 assertions, including `php -l` syntax checks) & `Laravel Pint`.
 - [ ] **v2.0 Phase 4: Productivity Generators & Modules** — `kit:make-crud`, Media Library, Customer `/account`, Global Announcement Bar, Activity Purge, `kit:upgrade`.
 - [ ] **v2.0 Phase 5: Enterprise Engineering Standards** — Better Defaults (`shouldBeStrict`, `CarbonImmutable`, `prohibitDestructiveCommands`), PHP 8.3 Enums, Generated Pest Feature Tests, Quality/CI Pack (`Standard` vs `Strict`), Auto-Generated `AGENTS.md`.
 - [ ] **v2.0 Phase 6: Package Internal Hardening & v2.0 Release** — Package PHPStan Level 8 + GitHub Actions CI, 6-tier sandbox smoke tests, docs & release.

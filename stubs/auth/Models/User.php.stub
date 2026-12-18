@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace App\Models;
 
 {{USER_TRAIT_IMPORT}}
+{{USER_SANCTUM_IMPORT}}
+{{USER_VERIFY_EMAIL_IMPORT}}
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+{{USER_TWO_FACTOR_IMPORT}}
 
-class User extends Authenticatable
+class User extends Authenticatable{{USER_IMPLEMENTS}}
 {
     use HasFactory;
     use Notifiable;
     use SoftDeletes;
+    {{USER_SANCTUM_USE}}
+    {{USER_TWO_FACTOR_USE}}
     {{USER_TRAIT_USE}}
 
     /**
@@ -26,6 +31,8 @@ class User extends Authenticatable
         'phone',
         'avatar',
         'status',
+        'suspended_at',
+        'suspension_reason',
         {{USER_FILLABLE_EXTRA}}
         'password',
     ];
@@ -45,12 +52,23 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'suspended_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
 
+    public function isSuspended(): bool
+    {
+        return $this->suspended_at !== null || ($this->status ?? 'active') === 'suspended';
+    }
+
+    public function isPendingApproval(): bool
+    {
+        return ($this->status ?? 'active') === 'pending';
+    }
+
     public function isActive(): bool
     {
-        return ($this->status ?? 'active') === 'active';
+        return ($this->status ?? 'active') === 'active' && $this->suspended_at === null;
     }
 }

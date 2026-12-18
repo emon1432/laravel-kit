@@ -15,13 +15,27 @@ class EnsureUserIsActive
     {
         $user = $request->user();
 
-        if ($user !== null && ($user->status ?? 'active') !== 'active') {
-            Auth::logout();
+        if ($user !== null && ! $user->isActive()) {
+            if ($user->isSuspended()) {
+                $message = $user->suspension_reason
+                    ? __('Your account has been suspended: :reason', ['reason' => $user->suspension_reason])
+                    : __('Your account has been suspended. Please contact an administrator.');
+            } elseif ($user->isPendingApproval()) {
+                $message = __('Your account is pending administrator approval.');
+            } else {
+                $message = __('Your account is currently inactive. Please contact an administrator.');
+            }
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 403);
+            }
+
+            Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect()->route('login')
-                ->withErrors(['email' => __('Your account is currently inactive. Please contact an administrator.')]);
+                ->withErrors(['email' => $message]);
         }
 
         return $next($request);

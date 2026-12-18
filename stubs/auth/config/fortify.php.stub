@@ -7,7 +7,7 @@ use Laravel\Fortify\Features;
 return [
     'guard' => 'web',
     'passwords' => 'users',
-    'username' => 'email',
+    'username' => '{{FORTIFY_USERNAME_FIELD}}',
     'email' => 'email',
     'lowercase_usernames' => true,
     'home' => '/{{ADMIN_PREFIX}}/dashboard',
@@ -22,11 +22,13 @@ return [
         'two-factor' => 'two-factor',
     ],
     'views' => true,
-    'auth_layout' => env('KIT_AUTH_LAYOUT', 'basic'),
+    'auth_layout' => env('KIT_AUTH_LAYOUT', '{{FORTIFY_AUTH_LAYOUT}}'),
     'features' => [
         {{FORTIFY_REGISTRATION_FEATURE}}
         Features::resetPasswords(),
+        {{FORTIFY_EMAIL_VERIFICATION_FEATURE}}
         Features::updateProfileInformation(),
         Features::updatePasswords(),
+        {{FORTIFY_TWO_FACTOR_FEATURE}}
     ],
 ];

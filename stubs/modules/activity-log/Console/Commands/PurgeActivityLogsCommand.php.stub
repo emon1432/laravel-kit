@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use App\Models\ActivityLog;
+use Illuminate\Console\Command;
+
+class PurgeActivityLogsCommand extends Command
+{
+    protected $signature = 'kit:activity-purge {--days=90 : Delete activity logs older than this many days}';
+
+    protected $description = 'Purge old activity log entries based on retention days.';
+
+    public function handle(): int
+    {
+        $days = max(1, (int) $this->option('days'));
+        $cutoff = now()->subDays($days);
+
+        $deleted = ActivityLog::query()
+            ->where('created_at', '<=', $cutoff)
+            ->delete();
+
+        $this->components->info("Purged {$deleted} activity log entries older than {$days} days.");
+
+        return self::SUCCESS;
+    }
+}

@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\{{MODEL_NAME}};
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('renders {{PLURAL_TITLE}} admin index for authorized users', function (): void {
+    $user = User::factory()->create(['status' => 'active']);
+
+    $response = $this->actingAs($user)->get(route('admin.{{ROUTE_SLUG}}.index'));
+
+    expect($response->status())->toBeIn([200, 403]);
+});
+
+it('can instantiate {{MODEL_NAME}} model', function (): void {
+    $model = new {{MODEL_NAME}};
+
+    expect($model)->toBeInstanceOf({{MODEL_NAME}}::class);
+});

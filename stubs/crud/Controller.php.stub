@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Actions\Admin\Save{{MODEL_NAME}}Action;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\Store{{MODEL_NAME}}Request;
+use App\Http\Requests\Admin\Update{{MODEL_NAME}}Request;
+use App\Models\{{MODEL_NAME}};
+use App\Support\Datatable\ServerSideDatatable;
+use App\View\Components\Actions;
+use App\View\Components\StatusBadge;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+
+class {{MODEL_NAME}}Controller extends Controller
+{
+    public function index(Request $request): View|JsonResponse
+    {
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
+
+        return view('admin.pages.{{VIEW_SLUG}}.index');
+    }
+
+    public function create(): View
+    {
+        return view('admin.pages.{{VIEW_SLUG}}.form', [
+            '{{MODEL_VARIABLE}}' => null,
+        ]);
+    }
+
+    public function store(Store{{MODEL_NAME}}Request $request, Save{{MODEL_NAME}}Action $action): RedirectResponse|JsonResponse
+    {
+        $action->execute($request->validated());
+
+        $message = __('{{SINGULAR_TITLE}} created successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.{{ROUTE_SLUG}}.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.{{ROUTE_SLUG}}.index');
+    }
+
+    public function edit({{MODEL_NAME}} ${{MODEL_VARIABLE}}): View
+    {
+        return view('admin.pages.{{VIEW_SLUG}}.form', [
+            '{{MODEL_VARIABLE}}' => ${{MODEL_VARIABLE}},
+        ]);
+    }
+
+    public function update(Update{{MODEL_NAME}}Request $request, {{MODEL_NAME}} ${{MODEL_VARIABLE}}, Save{{MODEL_NAME}}Action $action): RedirectResponse|JsonResponse
+    {
+        $action->execute($request->validated(), ${{MODEL_VARIABLE}});
+
+        $message = __('{{SINGULAR_TITLE}} updated successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.{{ROUTE_SLUG}}.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.{{ROUTE_SLUG}}.index');
+    }
+
+    public function destroy(Request $request, {{MODEL_NAME}} ${{MODEL_VARIABLE}}): RedirectResponse|JsonResponse
+    {
+        ${{MODEL_VARIABLE}}->delete();
+
+        $message = __('{{SINGULAR_TITLE}} deleted successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.{{ROUTE_SLUG}}.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.{{ROUTE_SLUG}}.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+        $hasNoRbac = $rbacMode === 'none';
+
+        return ServerSideDatatable::make(
+            $request,
+            {{MODEL_NAME}}::query(),
+            [
+                'searchable' => [{{SEARCHABLE_COLUMNS}}],
+                'orderable' => [{{ORDERABLE_COLUMNS}}],
+                'defaultOrder' => [
+                    'column' => 'id',
+                    'dir' => 'desc',
+                ],
+            ],
+            function ({{MODEL_NAME}} $record) use ($request, $hasNoRbac): array {
+                $canEdit = $hasNoRbac || ($request->user()?->can('{{ROUTE_SLUG}}.edit') ?? false);
+                $canDelete = $hasNoRbac || ($request->user()?->can('{{ROUTE_SLUG}}.delete') ?? false);
+                unset($canEdit, $canDelete);
+
+                return [
+                    {{DATATABLE_ROW_MAP}}
+                    'created_at' => '<span class="text-body-secondary small">'.e($record->created_at?->format('d M, Y') ?? '-').'</span>',
+                    'actions' => (new Actions([
+                        'model' => $record,
+                        'resource' => 'admin.{{ROUTE_SLUG}}',
+                        'permission_prefix' => '{{ROUTE_SLUG}}',
+                        'buttons' => [
+                            'basic' => [
+                                'view' => false,
+                                'edit' => true,
+                                'delete' => true,
+                            ],
+                        ],
+                    ]))->render()->render(),
+                ];
+            }
+        );
+    }
+}

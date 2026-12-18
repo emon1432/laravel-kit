@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ __('My Account') }} - {{ config('app.name') }}</title>
+    <link rel="stylesheet" href="{{ asset('admin/vendor/fonts/iconify-icons.css') }}" />
+    <link rel="stylesheet" href="{{ asset('admin/vendor/css/core.css') }}" />
+</head>
+<body class="bg-body-tertiary">
+    <nav class="navbar navbar-expand-lg bg-white border-bottom mb-6">
+        <div class="container">
+            <a class="navbar-brand fw-bold" href="{{ url('/') }}">{{ config('app.name') }}</a>
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-body-secondary small">{{ $user?->name }}</span>
+                <form method="POST" action="{{ route('logout') }}" class="mb-0">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-danger">{{ __('Logout') }}</button>
+                </form>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container pb-6">
+        @if (session('status'))
+            <div class="alert alert-success mb-4" role="alert">{{ session('status') }}</div>
+        @endif
+
+        @if ($errors->any())
+            <div class="alert alert-danger mb-4" role="alert">{{ $errors->first() }}</div>
+        @endif
+
+        <div class="row g-6">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header border-bottom">
+                        <h5 class="card-title mb-0">{{ __('Profile Details') }}</h5>
+                    </div>
+                    <div class="card-body pt-4">
+                        <form method="POST" action="{{ route('account.profile.update') }}">
+                            @csrf
+                            @method('PUT')
+
+                            <div class="mb-4">
+                                <label for="account-name" class="form-label">{{ __('Name') }}</label>
+                                <input type="text" id="account-name" name="name" class="form-control" value="{{ old('name', $user?->name) }}" required />
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="account-email" class="form-label">{{ __('Email') }}</label>
+                                <input type="email" id="account-email" class="form-control" value="{{ $user?->email }}" disabled />
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="account-phone" class="form-label">{{ __('Phone') }}</label>
+                                <input type="text" id="account-phone" name="phone" class="form-control" value="{{ old('phone', $user?->phone) }}" />
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">{{ __('Save Profile') }}</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header border-bottom">
+                        <h5 class="card-title mb-0">{{ __('Change Password') }}</h5>
+                    </div>
+                    <div class="card-body pt-4">
+                        <form method="POST" action="{{ route('account.password.update') }}">
+                            @csrf
+                            @method('PUT')
+
+                            <div class="mb-4">
+                                <label for="current_password" class="form-label">{{ __('Current Password') }}</label>
+                                <input type="password" id="current_password" name="current_password" class="form-control" required />
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="password" class="form-label">{{ __('New Password') }}</label>
+                                <input type="password" id="password" name="password" class="form-control" required />
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="password_confirmation" class="form-label">{{ __('Confirm Password') }}</label>
+                                <input type="password" id="password_confirmation" name="password_confirmation" class="form-control" required />
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">{{ __('Update Password') }}</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

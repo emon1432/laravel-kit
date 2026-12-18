@@ -28,6 +28,7 @@ final class ActivityLogModuleInstaller
         $this->publisher->publishDirectory('modules/activity-log/migrations', $base.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations', [], $overwrite);
         $this->publisher->publishDirectory('modules/activity-log/Models', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Models', [], $overwrite);
         $this->publisher->publishDirectory('modules/activity-log/Traits', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Traits', [], $overwrite);
+        $this->publisher->publishDirectory('modules/activity-log/Console', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Console', [], $overwrite);
         $this->publisher->publishDirectory('modules/activity-log/Http', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http', [], $overwrite);
         $this->publisher->publishDirectory('modules/activity-log/views', $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views', [], $overwrite);
 

@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Media;
+
+use App\Models\Media;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final readonly class UploadMediaAction
+{
+    public function execute(
+        UploadedFile $file,
+        string $collection = 'default',
+        ?string $customName = null,
+        ?User $uploader = null,
+    ): Media {
+        $safeCollection = Str::slug($collection) ?: 'default';
+        $storedPath = $file->store("media/{$safeCollection}", 'public');
+
+        $displayName = $customName !== null && trim($customName) !== ''
+            ? trim($customName)
+            : pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+
+        return DB::transaction(static function () use ($file, $safeCollection, $storedPath, $displayName, $uploader): Media {
+            return Media::query()->create([
+                'name' => Str::limit($displayName ?: 'file', 191, ''),
+                'file_name' => Str::limit($file->getClientOriginalName(), 255, ''),
+                'mime_type' => $file->getClientMimeType(),
+                'disk' => 'public',
+                'path' => (string) $storedPath,
+                'size' => (int) ($file->getSize() ?: 0),
+                'collection' => $safeCollection,
+                'uploaded_by' => $uploader?->getKey(),
+            ]);
+        });
+    }
+}

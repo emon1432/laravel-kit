@@ -1,0 +1,54 @@
+@extends('admin.layouts.app')
+
+@section('title', __('{{PLURAL_TITLE}}'))
+@section('page_title', __('{{PLURAL_TITLE}}'))
+
+@section('content')
+    @php
+        $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+        $hasNoRbac = $rbacMode === 'none';
+        $canCreate = $hasNoRbac || (auth()->user()?->can('{{ROUTE_SLUG}}.create') ?? false);
+        $canAnyAction = $hasNoRbac
+            || (auth()->user()?->can('{{ROUTE_SLUG}}.edit') ?? false)
+            || (auth()->user()?->can('{{ROUTE_SLUG}}.delete') ?? false);
+    @endphp
+
+    <div class="card">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h5 class="card-title mb-0">{{ __('{{PLURAL_TITLE}}') }}</h5>
+                <small class="text-body-secondary">{{ __('Manage {{PLURAL_TITLE}} records') }}</small>
+            </div>
+            @if ($canCreate)
+                <a class="btn add-new btn-primary" href="{{ route('admin.{{ROUTE_SLUG}}.create') }}">
+                    <span class="d-flex align-items-center gap-2 text-white">
+                        <i class="icon-base ti tabler-plus icon-xs"></i>
+                        {{ __('Add {{SINGULAR_TITLE}}') }}
+                    </span>
+                </a>
+            @endif
+        </div>
+
+        <div class="card-datatable table-responsive">
+            <table
+                class="common-datatable table d-table"
+                data-url="{{ route('admin.{{ROUTE_SLUG}}.index') }}"
+                data-columns='[
+                    {{DATATABLE_COLUMNS_JSON}},
+                    { "data": "created_at" }
+                    @if ($canAnyAction) , { "data": "actions", "orderable": false, "searchable": false } @endif
+                ]'
+            >
+                <thead class="border-top">
+                    <tr>
+                        {{TABLE_HEADERS}}
+                        <th>{{ __('Created') }}</th>
+                        @if ($canAnyAction)
+                            <th class="text-end">{{ __('Actions') }}</th>
+                        @endif
+                    </tr>
+                </thead>
+            </table>
+        </div>
+    </div>
+@endsection

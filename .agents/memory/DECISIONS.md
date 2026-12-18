@@ -65,3 +65,21 @@
   - Hardened Fortify stubs (`User`, `fortify.php`, `FortifyServiceProvider`, `CreateNewUser`) to support `login_field` (`email`, `phone`, `both`), optional Email Verification (`MustVerifyEmail`), optional Two-Factor Auth (`TwoFactorAuthenticatable`), `auth_layout` (`basic`, `cover`), and approval-pending signups (`status: pending`).
   - Added User Lifecycle Operations (`SuspendUserAction` revoking active DB sessions & Sanctum tokens with `suspended_at` + `suspension_reason`, `ImpersonationController` with activity audit logging + global Vuexy impersonation banner and 1-click exit).
 - **Rationale:** Completes Tier 6 (`API-First + Admin`) and equips every preset with production-grade security, account lifecycle controls, and cross-channel authentication without adding runtime package dependencies.
+
+## ADR-010: Phase 4 — `kit:make-crud`, Media Library, Customer `/account`, Announcement Bar, Activity Purge & `kit:upgrade`
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:**
+  - Added `CrudGenerator` + `kit:make-crud <Model>` generating Migration, Model (optional `SoftDeletes` & `BelongsToScope`), Store/Update FormRequests, `final readonly SaveAction`, `ServerSideDatatable` Controller, Vuexy `index`/`form` Blade views, routes, menu, permissions, and a Pest Feature Test.
+  - Added `media` module (`MediaModuleInstaller`, `Media`, `UploadMediaAction`, `MediaController`) and `account` module (`AccountModuleInstaller`, `AccountController`, `/account` self-service UI).
+  - Added `MassPrunable` + `kit:activity-purge` command to `activity-log` and a settings-driven Global Announcement Banner in `app.blade.php.stub`.
+  - Added `kit:upgrade` command enabling safe progression from simpler presets/capabilities to RBAC, Portals, or Sanctum API.
+- **Rationale:** Eliminates repetitive CRUD/media/account boilerplate while keeping 100% pure `--dev` code ownership and offering a clean upgrade path as client applications grow.
+
+## ADR-011: Phase 5 — Enterprise Engineering Standards (`Standard` vs `Strict` Quality Profile)
+- **Date:** 2026-12-18
+- **Status:** Accepted
+- **Decision:**
+  - Added `EngineeringInstaller` publishing `KitAppServiceProvider` (`Model::shouldBeStrict`, `Date::use(CarbonImmutable::class)`, `DB::prohibitDestructiveCommands`), PHP 8.3 Backed Enums (`UserStatus`, `ContactStatus`, `InvitationStatus`, `RegistrationMode`), `pint.json`, capability-aware `AGENTS.md`, and Pest Feature Tests (`tests/Feature/Kit/AuthTest.php`, `UserManagementTest.php`, plus conditional `RbacTest.php` and `ApiAuthTest.php`) for every installed project.
+  - Balanced quality tooling into two profiles: `standard` (Better Defaults + Pint + Generated Tests + `AGENTS.md`) by default, and `strict` (`--quality=strict` or `php artisan kit:add quality`) adding `phpstan.neon`, `rector.php`, `.github/workflows/ci.yml`, and Composer quality scripts (`lint`, `test:lint`, `test:types`).
+- **Rationale:** Gives every scaffolded app production-safe Laravel defaults and verified baseline tests out of the box while letting teams opt into strict PHPStan/Rector/CI enforcement without slowing down rapid MVP delivery.

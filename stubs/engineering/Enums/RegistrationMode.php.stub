@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+enum RegistrationMode: string
+{
+    case Disabled = 'disabled';
+    case Open = 'open';
+    case Approval = 'approval';
+    case InviteOnly = 'invite-only';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Disabled => 'Disabled',
+            self::Open => 'Open',
+            self::Approval => 'Approval Required',
+            self::InviteOnly => 'Invite-Only',
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
+}

@@ -1,0 +1,29 @@
+# Project Engineering & Architecture Guide
+
+This application was scaffolded with `emon1432/laravel-kit` (pure `--dev` generation — zero runtime lock-in).
+
+## Active Architecture Blueprint (`config/kit.php`)
+- **Preset:** `{{PRESET}}`
+- **RBAC Mode:** `{{RBAC_MODE}}`
+- **Registration Mode:** `{{REGISTRATION_MODE}}`
+- **Auth Channels:** `{{CHANNELS}}`
+- **Admin Prefix:** `/{{ADMIN_PREFIX}}`
+- **Portals:** `{{PORTALS}}`
+- **Quality Profile:** `{{QUALITY_PROFILE}}`
+- **Installed Modules:** `{{INSTALLED_MODULES}}`
+
+## Core Conventions (Always Follow)
+1. **PHP 8.3+ & Strict Defaults:**
+   - Every PHP file uses `declare(strict_types=1);` and explicit parameter/return types.
+   - `App\Providers\KitAppServiceProvider` enforces `Model::shouldBeStrict(! app()->isProduction())`, `Date::use(CarbonImmutable::class)`, and `DB::prohibitDestructiveCommands(app()->isProduction())`.
+   - Use PHP 8.3 Backed Enums in `App\Enums\` (`UserStatus`, `ContactStatus`, `InvitationStatus`, `RegistrationMode`) instead of magic strings.
+2. **Backend Structure:**
+   - Keep controllers skinny; place validation in `App\Http\Requests\*` and write/mutation logic in `final readonly class` Actions wrapped in `DB::transaction(...)`.
+   - Use `$fillable` whitelisting and eager loading (`with(...)`) — lazy loading throws in non-production due to `Model::shouldBeStrict()`.
+3. **Admin UI Stack:**
+   - Pure Blade + Vuexy (Bootstrap 5 + Vanilla JS/jQuery) + `lara-izitoast`. Do not introduce Livewire, Tailwind, or Inertia into admin screens.
+   - Use `App\Support\Datatable\ServerSideDatatable` with `<table class="common-datatable">` for admin listings and `<form class="common-form">` for AJAX form submissions.
+4. **Scaffolding Commands:**
+   - Generate new CRUD modules: `php artisan kit:make-crud Product --fields="name:string,price:decimal,status:enum" --soft-deletes`
+   - Add optional modules: `php artisan kit:add [settings|contact-us|activity-log|trash|invitations|media|account|api-auth|quality]`
+   - Upgrade capabilities: `php artisan kit:upgrade --channels=web,api`

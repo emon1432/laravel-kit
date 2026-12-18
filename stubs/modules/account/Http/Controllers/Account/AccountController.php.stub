@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Account;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+
+class AccountController extends Controller
+{
+    public function index(Request $request): View
+    {
+        return view('account.dashboard', [
+            'user' => $request->user(),
+        ]);
+    }
+
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $user->update([
+            'name' => trim((string) $validated['name']),
+            'phone' => isset($validated['phone']) && trim((string) $validated['phone']) !== ''
+                ? trim((string) $validated['phone'])
+                : null,
+        ]);
+
+        if (function_exists('notify')) {
+            notify()->success(__('Profile updated successfully.'), __('Success'));
+        }
+
+        return back()->with('status', __('Profile updated successfully.'));
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        if ($user === null) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', Password::default(), 'confirmed'],
+        ]);
+
+        $user->update([
+            'password' => Hash::make((string) $validated['password']),
+        ]);
+
+        if (function_exists('notify')) {
+            notify()->success(__('Password updated successfully.'), __('Success'));
+        }
+
+        return back()->with('status', __('Password updated successfully.'));
+    }
+}

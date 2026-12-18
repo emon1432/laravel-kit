@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+{{SCOPE_TRAIT_IMPORT}}
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+{{SOFT_DELETES_IMPORT}}
+
+class {{MODEL_NAME}} extends Model
+{
+    use HasFactory;
+    {{SOFT_DELETES_USE}}
+    {{SCOPE_TRAIT_USE}}
+
+    {{TABLE_PROPERTY}}
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        {{FILLABLE_FIELDS}}
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            {{CASTS_FIELDS}}
+        ];
+    }
+}

@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Admin;
+
+use App\Models\{{MODEL_NAME}};
+use Illuminate\Support\Facades\DB;
+
+final readonly class Save{{MODEL_NAME}}Action
+{
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    public function execute(array $validated, ?{{MODEL_NAME}} $record = null): {{MODEL_NAME}}
+    {
+        return DB::transaction(static function () use ($validated, $record): {{MODEL_NAME}} {
+            if ($record === null) {
+                return {{MODEL_NAME}}::query()->create($validated);
+            }
+
+            $record->update($validated);
+
+            return $record;
+        });
+    }
+}

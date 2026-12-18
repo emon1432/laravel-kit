@@ -35,6 +35,32 @@
                     </div>
                 @endif
 
+                @php
+                    $announcementMessage = null;
+                    $announcementType = 'info';
+                    if (function_exists('setting')) {
+                        try {
+                            if (filter_var(setting('announcement_enabled', false), FILTER_VALIDATE_BOOLEAN)) {
+                                $msg = trim((string) setting('announcement_message', ''));
+                                if ($msg !== '') {
+                                    $announcementMessage = $msg;
+                                    $announcementType = in_array((string) setting('announcement_type', 'info'), ['info', 'warning', 'danger', 'success'], true)
+                                        ? (string) setting('announcement_type', 'info')
+                                        : 'info';
+                                }
+                            }
+                        } catch (\Throwable) {
+                            // Ignore if settings table is not migrated yet.
+                        }
+                    }
+                @endphp
+                @if ($announcementMessage !== null)
+                    <div class="alert alert-{{ $announcementType }} rounded-0 mb-0 py-2 px-4 d-flex align-items-center gap-2" role="alert">
+                        <i class="icon-base ti tabler-speakerphone icon-18px"></i>
+                        <span class="small fw-medium">{{ $announcementMessage }}</span>
+                    </div>
+                @endif
+
                 @include('admin.layouts.includes.navbar')
 
                 <div class="content-wrapper">

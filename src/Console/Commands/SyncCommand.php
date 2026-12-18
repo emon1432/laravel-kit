@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Console\Commands;
 
+use Emon1432\LaravelKit\Installers\AccountModuleInstaller;
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
 use Emon1432\LaravelKit\Installers\ApiAuthInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
+use Emon1432\LaravelKit\Installers\EngineeringInstaller;
 use Emon1432\LaravelKit\Installers\FortifyInstaller;
 use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
+use Emon1432\LaravelKit\Installers\MediaModuleInstaller;
 use Emon1432\LaravelKit\Installers\PortalInstaller;
 use Emon1432\LaravelKit\Installers\ProfileModuleInstaller;
 use Emon1432\LaravelKit\Installers\RbacInstaller;
@@ -135,6 +138,8 @@ final class SyncCommand extends Command
             'activity-log' => 'modules/activity-log/views',
             'trash' => 'modules/trash/views',
             'invitations' => 'modules/invitations/views',
+            'media' => 'modules/media/views',
+            'account' => 'modules/account/views',
         ];
 
         foreach ($modules as $module) {
@@ -286,6 +291,16 @@ final class SyncCommand extends Command
                 ->install($blueprint, true);
         }
 
+        if (in_array('media', $modules, true)) {
+            (new MediaModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
+                ->install($blueprint, true);
+        }
+
+        if (in_array('account', $modules, true)) {
+            (new AccountModuleInstaller($files, $publisher, $routeInjector, $basePath))
+                ->install(true);
+        }
+
         if ($blueprint->usesRoleGroups()) {
             $portalInstaller = new PortalInstaller($publisher, $routeInjector, $basePath);
             foreach ($blueprint->scaffoldablePortals() as $portalSlug) {
@@ -296,6 +311,8 @@ final class SyncCommand extends Command
         if ($blueprint->hasApiChannel() || in_array('api-auth', $modules, true)) {
             (new ApiAuthInstaller($publisher, $routeInjector, $basePath))->install($blueprint, true);
         }
+
+        (new EngineeringInstaller($files, $publisher, $providerInjector, $basePath))->install($blueprint, true);
     }
 
     private function symlinkAssets(Filesystem $files, ?string $basePath): void

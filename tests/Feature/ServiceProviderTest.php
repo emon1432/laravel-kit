@@ -11,5 +11,7 @@ it('registers all laravel-kit artisan commands', function (): void {
         ->toHaveKey('kit:install')
         ->toHaveKey('kit:add')
         ->toHaveKey('kit:portal')
+        ->toHaveKey('kit:make-crud')
+        ->toHaveKey('kit:upgrade')
         ->toHaveKey('kit:sync');
 });

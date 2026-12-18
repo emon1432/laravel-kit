@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\UserStatus;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('redirects guests away from admin users index', function (): void {
+    $this->get(route('admin.users.index'))->assertRedirect('/login');
+});
+
+it('evaluates user lifecycle helper methods accurately', function (): void {
+    $active = new User(['status' => UserStatus::Active->value]);
+    $suspended = new User(['status' => UserStatus::Suspended->value, 'suspended_at' => now()]);
+    $pending = new User(['status' => UserStatus::Pending->value]);
+
+    expect($active->isActive())->toBeTrue()
+        ->and($suspended->isSuspended())->toBeTrue()
+        ->and($suspended->isActive())->toBeFalse()
+        ->and($pending->isPendingApproval())->toBeTrue()
+        ->and($pending->isActive())->toBeFalse();
+});

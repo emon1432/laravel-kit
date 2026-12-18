@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Actions\Media\UploadMediaAction;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreMediaRequest;
+use App\Models\Media;
+use App\Support\Datatable\ServerSideDatatable;
+use App\View\Components\Actions;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class MediaController extends Controller
+{
+    public function index(Request $request): View|JsonResponse
+    {
+        if ($request->ajax()) {
+            return response()->json($this->datatable($request));
+        }
+
+        return view('admin.pages.media.index');
+    }
+
+    public function store(StoreMediaRequest $request, UploadMediaAction $action): RedirectResponse|JsonResponse
+    {
+        $media = $action->execute(
+            $request->file('file'),
+            (string) ($request->input('collection') ?: 'default'),
+            is_string($request->input('name')) ? $request->input('name') : null,
+            $request->user(),
+        );
+
+        $message = __('Media file uploaded successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'media' => [
+                    'id' => $media->id,
+                    'name' => $media->name,
+                    'url' => $media->url(),
+                ],
+                'redirect' => route('admin.media.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.media.index');
+    }
+
+    public function destroy(Request $request, Media $media): RedirectResponse|JsonResponse
+    {
+        Storage::disk($media->disk ?: 'public')->delete($media->path);
+        $media->delete();
+
+        $message = __('Media file deleted successfully.');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 200,
+                'message' => $message,
+                'redirect' => route('admin.media.index'),
+            ]);
+        }
+
+        notify()->success($message, __('Success'));
+
+        return redirect()->route('admin.media.index');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function datatable(Request $request): array
+    {
+        $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+        $hasNoRbac = $rbacMode === 'none';
+
+        return ServerSideDatatable::make(
+            $request,
+            Media::query(),
+            [
+                'with' => ['uploader'],
+                'searchable' => ['name', 'file_name', 'collection', 'mime_type'],
+                'orderable' => [
+                    1 => 'name',
+                    2 => 'collection',
+                    3 => 'size',
+                    4 => 'created_at',
+                ],
+                'defaultOrder' => [
+                    'column' => 'id',
+                    'dir' => 'desc',
+                ],
+            ],
+            function (Media $media) use ($request, $hasNoRbac): array {
+                $canDelete = $hasNoRbac || ($request->user()?->can('media.delete') ?? false);
+                $url = $media->url();
+
+                $preview = $media->isImage()
+                    ? '<img src="'.e($url).'" alt="'.e($media->name).'" class="rounded object-fit-cover" style="width: 44px; height: 44px;" />'
+                    : '<span class="avatar-initial rounded bg-label-primary d-inline-flex align-items-center justify-content-center" style="width: 44px; height: 44px;"><i class="icon-base ti tabler-file icon-22px"></i></span>';
+
+                $fileHtml = '<div><a href="'.e($url).'" target="_blank" class="fw-medium">'.e($media->name).'</a><br><small class="text-body-secondary">'.e($media->file_name).'</small></div>';
+
+                return [
+                    'preview' => $preview,
+                    'file_cell' => $fileHtml,
+                    'collection_cell' => '<span class="badge bg-label-secondary">'.e($media->collection).'</span>',
+                    'size_cell' => '<span class="text-body-secondary small">'.e($media->humanSize()).'</span>',
+                    'uploaded_at' => '<span class="text-body-secondary small">'.e($media->created_at?->format('d M, Y') ?? '-').'</span>',
+                    'actions' => (new Actions([
+                        'model' => $media,
+                        'resource' => 'admin.media',
+                        'permission_prefix' => 'media',
+                        'buttons' => [
+                            'basic' => [
+                                'view' => false,
+                                'edit' => false,
+                                'delete' => $canDelete,
+                            ],
+                            'custom' => [
+                                'open' => [
+                                    'label' => __('Open'),
+                                    'icon' => 'external-link',
+                                    'route' => $url,
+                                    'target' => '_blank',
+                                ],
+                            ],
+                        ],
+                    ]))->render()->render(),
+                ];
+            }
+        );
+    }
+}

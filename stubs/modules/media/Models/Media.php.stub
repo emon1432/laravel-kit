@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
+
+class Media extends Model
+{
+    protected $table = 'media';
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'file_name',
+        'mime_type',
+        'disk',
+        'path',
+        'size',
+        'collection',
+        'uploaded_by',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'size' => 'integer',
+            'uploaded_by' => 'integer',
+        ];
+    }
+
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'uploaded_by');
+    }
+
+    public function url(): string
+    {
+        return Storage::disk($this->disk ?: 'public')->url($this->path);
+    }
+
+    public function isImage(): bool
+    {
+        return is_string($this->mime_type) && str_starts_with($this->mime_type, 'image/');
+    }
+
+    public function humanSize(): string
+    {
+        $bytes = max(0, (int) $this->size);
+        if ($bytes < 1024) {
+            return $bytes.' B';
+        }
+        if ($bytes < 1048576) {
+            return round($bytes / 1024, 1).' KB';
+        }
+
+        return round($bytes / 1048576, 2).' MB';
+    }
+}

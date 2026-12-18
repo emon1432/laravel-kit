@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Enums;
+
+enum UserStatus: string
+{
+    case Active = 'active';
+    case Inactive = 'inactive';
+    case Suspended = 'suspended';
+    case Pending = 'pending';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Active => 'Active',
+            self::Inactive => 'Inactive',
+            self::Suspended => 'Suspended',
+            self::Pending => 'Pending Approval',
+        };
+    }
+
+    public function badgeColor(): string
+    {
+        return match ($this) {
+            self::Active => 'success',
+            self::Inactive, self::Suspended => 'danger',
+            self::Pending => 'warning',
+        };
+    }
+
+    /**
+     * @return list<string>
+     */
+    public static function values(): array
+    {
+        return array_column(self::cases(), 'value');
+    }
+}

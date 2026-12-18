@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Role;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('loads permission groups from config/permissions.php', function (): void {
+    $permissions = config('permissions');
+
+    expect($permissions)->toBeArray()
+        ->and($permissions)->toHaveKey('users')
+        ->and($permissions)->toHaveKey('roles');
+});
+
+it('can instantiate Role model', function (): void {
+    expect(new Role)->toBeInstanceOf(Role::class);
+});

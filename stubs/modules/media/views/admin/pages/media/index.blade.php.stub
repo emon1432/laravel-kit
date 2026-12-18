@@ -1,0 +1,88 @@
+@extends('admin.layouts.app')
+
+@section('title', __('Media Library'))
+@section('page_title', __('Media Library'))
+
+@section('content')
+    @php
+        $rbacMode = config('kit.capabilities.rbac') ?? (config('kit.tier') === 'tier-1' ? 'none' : 'standard');
+        $hasNoRbac = $rbacMode === 'none';
+        $canCreate = $hasNoRbac || (auth()->user()?->can('media.create') ?? false);
+        $canAnyAction = $hasNoRbac || (auth()->user()?->can('media.delete') ?? false);
+    @endphp
+
+    <div class="row g-6">
+        @if ($canCreate)
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header border-bottom">
+                        <h5 class="card-title mb-0">{{ __('Upload Media') }}</h5>
+                        <small class="text-body-secondary">{{ __('Upload images or documents to public storage') }}</small>
+                    </div>
+                    <div class="card-body pt-4">
+                        <form method="POST" action="{{ route('admin.media.store') }}" enctype="multipart/form-data" class="common-form">
+                            @csrf
+
+                            <div class="mb-4">
+                                <label for="media-file" class="form-label">{{ __('Select File') }}</label>
+                                <input type="file" id="media-file" name="file" class="form-control" required />
+                                <small class="text-body-secondary">{{ __('Maximum file size: 10 MB') }}</small>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="media-name" class="form-label">{{ __('Display Name (optional)') }}</label>
+                                <input type="text" id="media-name" name="name" class="form-control" placeholder="{{ __('e.g. Hero Banner') }}" />
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="media-collection" class="form-label">{{ __('Collection') }}</label>
+                                <input type="text" id="media-collection" name="collection" class="form-control" value="default" />
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="icon-base ti tabler-upload me-1"></i>{{ __('Upload File') }}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        <div class="{{ $canCreate ? 'col-lg-8' : 'col-12' }}">
+            <div class="card">
+                <div class="card-header border-bottom">
+                    <h5 class="card-title mb-0">{{ __('Media Files') }}</h5>
+                    <small class="text-body-secondary">{{ __('Browse and manage uploaded files') }}</small>
+                </div>
+
+                <div class="card-datatable table-responsive">
+                    <table
+                        class="common-datatable table d-table"
+                        data-url="{{ route('admin.media.index') }}"
+                        data-columns='[
+                            { "data": "preview", "orderable": false, "searchable": false },
+                            { "data": "file_cell" },
+                            { "data": "collection_cell" },
+                            { "data": "size_cell" },
+                            { "data": "uploaded_at" }
+                            @if ($canAnyAction) , { "data": "actions", "orderable": false, "searchable": false } @endif
+                        ]'
+                    >
+                        <thead class="border-top">
+                            <tr>
+                                <th style="width: 60px;">{{ __('Preview') }}</th>
+                                <th>{{ __('File') }}</th>
+                                <th>{{ __('Collection') }}</th>
+                                <th>{{ __('Size') }}</th>
+                                <th>{{ __('Uploaded') }}</th>
+                                @if ($canAnyAction)
+                                    <th class="text-end">{{ __('Actions') }}</th>
+                                @endif
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

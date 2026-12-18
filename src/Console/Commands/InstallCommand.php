@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Console\Commands;
 
+use Emon1432\LaravelKit\Installers\AccountModuleInstaller;
 use Emon1432\LaravelKit\Installers\ActivityLogModuleInstaller;
 use Emon1432\LaravelKit\Installers\ApiAuthInstaller;
 use Emon1432\LaravelKit\Installers\ContactModuleInstaller;
+use Emon1432\LaravelKit\Installers\EngineeringInstaller;
 use Emon1432\LaravelKit\Installers\FortifyInstaller;
 use Emon1432\LaravelKit\Installers\InvitationModuleInstaller;
+use Emon1432\LaravelKit\Installers\MediaModuleInstaller;
 use Emon1432\LaravelKit\Installers\PortalInstaller;
 use Emon1432\LaravelKit\Installers\ProfileModuleInstaller;
 use Emon1432\LaravelKit\Installers\RbacInstaller;
@@ -49,7 +52,7 @@ final class InstallCommand extends Command
         {--two-factor : Enable Fortify two-factor authentication}
         {--quality= : Engineering quality profile (standard, strict)}
         {--prefix= : Admin URL prefix (default: admin)}
-        {--modules= : Comma-separated optional modules (settings,contact-us,activity-log,trash,invitations)}
+        {--modules= : Comma-separated optional modules (settings,contact-us,activity-log,trash,invitations,media,account)}
         {--portals= : Comma-separated role groups/portals (e.g. admin,customer,seller)}
         {--admin-name= : Default Super Admin name}
         {--admin-email= : Default Super Admin email}
@@ -183,10 +186,16 @@ final class InstallCommand extends Command
                 'invitations' => $this->components->task('Installing Invitations module', function () use ($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath, $blueprint): void {
                     (new InvitationModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true);
                 }),
+                'media' => $this->components->task('Installing Media Library module', function () use ($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath, $blueprint): void {
+                    (new MediaModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true);
+                }),
+                'account' => $this->components->task('Installing Customer Account module', function () use ($files, $publisher, $routeInjector, $basePath): void {
+                    (new AccountModuleInstaller($files, $publisher, $routeInjector, $basePath))->install(true);
+                }),
                 default => null,
             };
 
-            if (in_array($module, ['settings', 'contact-us', 'activity-log', 'trash', 'invitations'], true)) {
+            if (in_array($module, ['settings', 'contact-us', 'activity-log', 'trash', 'invitations', 'media', 'account'], true)) {
                 $installedModules[] = $module;
             }
         }
@@ -214,6 +223,12 @@ final class InstallCommand extends Command
             'modules' => array_values(array_unique($installedModules)),
         ]);
         $manifest->writeBlueprint($finalBlueprint);
+
+        // 11b. Engineering Standards (Better Defaults, Enums, Quality/CI Pack, Generated Pest Tests, AGENTS.md)
+        $this->components->task("Installing engineering standards ({$finalBlueprint->qualityProfile()} profile)", function () use ($files, $publisher, $providerInjector, $basePath, $finalBlueprint): void {
+            (new EngineeringInstaller($files, $publisher, $providerInjector, $basePath))
+                ->install($finalBlueprint, true);
+        });
 
         // 12. Optional Migrations & Seeding
         if (! (bool) $this->option('skip-migrate')) {
@@ -482,6 +497,8 @@ final class InstallCommand extends Command
                 'activity-log' => 'Activity Log (Audit trail + LogsActivity trait)',
                 'trash' => 'Trash (Restore or permanently delete soft-deleted records)',
                 'invitations' => 'Invitations (Email invite links + scoped/role assignment)',
+                'media' => 'Media Library (Upload & manage public files/images)',
+                'account' => 'Customer Account (/account profile & password self-service)',
             ],
             default: array_values(array_unique($defaults)),
         );

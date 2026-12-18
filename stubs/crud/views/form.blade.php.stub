@@ -1,0 +1,50 @@
+@extends('admin.layouts.app')
+
+@php
+    $isEdit = ${{MODEL_VARIABLE}} !== null;
+@endphp
+
+@section('title', $isEdit ? __('Edit {{SINGULAR_TITLE}}') : __('Create {{SINGULAR_TITLE}}'))
+@section('page_title', $isEdit ? __('Edit {{SINGULAR_TITLE}}') : __('Create {{SINGULAR_TITLE}}'))
+
+@section('content')
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <h5 class="card-title mb-0">{{ $isEdit ? __('Edit {{SINGULAR_TITLE}}') : __('Create {{SINGULAR_TITLE}}') }}</h5>
+                        <small class="text-body-secondary">{{ __('Fill in the details below and save changes.') }}</small>
+                    </div>
+                    <a class="btn btn-label-secondary" href="{{ route('admin.{{ROUTE_SLUG}}.index') }}">
+                        <i class="icon-base ti tabler-arrow-back-up icon-xs me-1"></i>
+                        {{ __('Back to List') }}
+                    </a>
+                </div>
+
+                <div class="card-body pt-6">
+                    <form
+                        class="row g-6 common-form"
+                        action="{{ $isEdit ? route('admin.{{ROUTE_SLUG}}.update', ${{MODEL_VARIABLE}}) : route('admin.{{ROUTE_SLUG}}.store') }}"
+                        method="POST"
+                    >
+                        @csrf
+                        @if ($isEdit)
+                            @method('PUT')
+                        @endif
+
+{{FORM_FIELDS_HTML}}
+
+                        <div class="col-12 d-flex justify-content-end gap-3 pt-2">
+                            <a href="{{ route('admin.{{ROUTE_SLUG}}.index') }}" class="btn btn-label-secondary">{{ __('Cancel') }}</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="icon-base ti tabler-device-floppy icon-xs me-1"></i>
+                                {{ $isEdit ? __('Update {{SINGULAR_TITLE}}') : __('Create {{SINGULAR_TITLE}}') }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection

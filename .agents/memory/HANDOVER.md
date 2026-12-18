@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** v2.0 Phase 3 Complete (Sanctum API Auth Layer, Auth Hardening, User Impersonation & Suspension) — Next: Phase 4 (Productivity Generators & Modules)
+- **Active Phase:** v2.0 Phase 5 Complete (Enterprise Engineering Standards: Better Defaults, PHP 8.3 Enums, Generated Pest Tests, Quality/CI Pack, `AGENTS.md`) — Next: Phase 6 (Package Hardening, Docs & v2.0 Release)
 - **Last Updated:** 2026-12-18
 
 ## Phase Checklist
@@ -68,6 +68,14 @@
   - Added `ApiAuthInstaller` and `stubs/api/` (`ApiResponse`, `ApiLoginRequest`, `ApiRegisterRequest`, `Api\V1\AuthController`, `routes/api.php` at `/api/v1/auth/*`) with Sanctum token abilities mapped from RBAC permissions, wired into `kit:install`, `kit:add api-auth`, and `kit:sync`.
   - Added User Lifecycle Ops (`SuspendUserAction` revoking active DB sessions & Sanctum tokens, `ImpersonationController` with `ActivityLog` audit + global Vuexy impersonation banner in `app.blade.php`, and datatable action buttons in `UserController`).
   - Verified with `Pest` (33 tests, 1103 assertions, including `php -l` syntax checks) & `Laravel Pint`.
-- [ ] **v2.0 Phase 4: Productivity Generators & Modules** — `kit:make-crud`, Media Library, Customer `/account`, Global Announcement Bar, Activity Purge, `kit:upgrade`.
-- [ ] **v2.0 Phase 5: Enterprise Engineering Standards** — Better Defaults (`shouldBeStrict`, `CarbonImmutable`, `prohibitDestructiveCommands`), PHP 8.3 Enums, Generated Pest Feature Tests, Quality/CI Pack (`Standard` vs `Strict`), Auto-Generated `AGENTS.md`.
-- [ ] **v2.0 Phase 6: Package Internal Hardening & v2.0 Release** — Package PHPStan Level 8 + GitHub Actions CI, 6-tier sandbox smoke tests, docs & release.
+- [x] **v2.0 Phase 4: Productivity Generators & Modules**
+  - Added `CrudGenerator` + `kit:make-crud <Model>` generating Migration, Model (optional `SoftDeletes` + `BelongsToScope`), Store/Update FormRequests, `final readonly SaveAction`, `ServerSideDatatable` Controller, Vuexy `index`/`form` Blade views, routes, menu, permissions, and Pest Feature Test.
+  - Added `media` module (`MediaModuleInstaller`, `Media`, `UploadMediaAction`, `MediaController`, Vuexy upload + DataTable UI) and `account` module (`AccountModuleInstaller`, `AccountController`, `/account` self-service UI).
+  - Added Global Announcement Banner (`setting('announcement_enabled')`) in `app.blade.php.stub` and `MassPrunable` + `PurgeActivityLogsCommand` (`kit:activity-purge`) to `activity-log`.
+  - Added `kit:upgrade` command (`UpgradeCommand`) supporting progression across presets and capabilities (`--tier`, `--rbac`, `--registration`, `--channels`, `--portals`, `--quality`).
+  - Verified with `Pest` (36 tests, 1445 assertions, including `php -l` syntax checks) & `Laravel Pint`.
+- [x] **v2.0 Phase 5: Enterprise Engineering Standards**
+  - Added `EngineeringInstaller` (`src/Installers/EngineeringInstaller.php`) publishing `KitAppServiceProvider` (`Model::shouldBeStrict`, `Date::use(CarbonImmutable::class)`, `DB::prohibitDestructiveCommands`), PHP 8.3 Backed Enums (`UserStatus`, `ContactStatus`, `InvitationStatus`, `RegistrationMode`), `pint.json`, capability-aware `AGENTS.md`, and Pest Feature Tests (`tests/Feature/Kit/AuthTest.php`, `UserManagementTest.php`, `RbacTest.php`, `ApiAuthTest.php`).
+  - Added Strict Quality & CI Pack (`phpstan.neon`, `rector.php`, `.github/workflows/ci.yml`, Composer scripts `lint`, `test:lint`, `test:types`) triggered via `--quality=strict` or `php artisan kit:add quality`, and integrated into `InstallCommand`, `AddModuleCommand`, and `SyncCommand`.
+  - Verified with `Pest` (39 tests, 1750 assertions, including `php -l` syntax checks) & `Laravel Pint`.
+- [ ] **v2.0 Phase 6: Package Internal Hardening & v2.0 Release** — Package PHPStan + GitHub Actions CI, 6-tier sandbox smoke tests, docs & release.

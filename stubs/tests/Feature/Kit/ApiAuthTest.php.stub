@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('rejects invalid API login credentials with 401 JSON', function (): void {
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'missing@example.com',
+        'password' => 'wrong-password',
+    ])->assertStatus(401)
+        ->assertJson(['success' => false]);
+});
+
+it('rejects unauthenticated requests to /api/v1/auth/me', function (): void {
+    $this->getJson('/api/v1/auth/me')->assertStatus(401);
+});

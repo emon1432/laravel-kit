@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\UserStatus;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+uses(RefreshDatabase::class);
+
+it('renders the login screen', function (): void {
+    $this->get('/login')->assertOk();
+});
+
+it('allows an active user to authenticate and blocks suspended users', function (): void {
+    $active = User::factory()->create([
+        'status' => UserStatus::Active->value,
+        'password' => bcrypt('password'),
+    ]);
+
+    $this->post('/login', [
+        'email' => $active->email,
+        'password' => 'password',
+    ])->assertRedirect();
+
+    $this->assertAuthenticatedAs($active);
+    $this->post('/logout');
+
+    $suspended = User::factory()->create([
+        'status' => UserStatus::Suspended->value,
+        'suspended_at' => now(),
+        'suspension_reason' => 'Policy violation',
+        'password' => bcrypt('password'),
+    ]);
+
+    $this->post('/login', [
+        'email' => $suspended->email,
+        'password' => 'password',
+    ])->assertSessionHasErrors();
+
+    $this->assertGuest();
+});
+
+it('respects configured public registration availability', function (): void {
+    {{TEST_REGISTER_ASSERTION}}
+});

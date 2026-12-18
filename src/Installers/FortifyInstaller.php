@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Installers;
 
-use Emon1432\LaravelKit\Support\KitManifest;
+use Emon1432\LaravelKit\Support\KitBlueprint;
 use Emon1432\LaravelKit\Support\ProviderInjector;
 use Emon1432\LaravelKit\Support\RouteInjector;
 use Emon1432\LaravelKit\Support\StubPublisher;
@@ -20,16 +20,23 @@ final class FortifyInstaller
         private readonly ?string $basePath = null,
     ) {}
 
-    public function install(string $tier, string $adminPrefix = 'admin', bool $overwrite = true): void
+    public function install(KitBlueprint|string $blueprintOrTier, ?string $adminPrefix = null, bool $overwrite = true): void
     {
+        $blueprint = KitBlueprint::resolve($blueprintOrTier);
+        if ($adminPrefix !== null && trim($adminPrefix, '/') !== '') {
+            $blueprint = $blueprint->withOverrides(['admin_prefix' => $adminPrefix]);
+        }
+
         $base = $this->basePath ?? base_path();
-        $adminPrefix = trim($adminPrefix, '/');
-        $hasPublicRegistration = in_array($tier, [KitManifest::TIER_2, KitManifest::TIER_4], true);
+        $resolvedPrefix = $blueprint->adminPrefix();
+        $hasPublicRegistration = $blueprint->hasPublicRegistration();
+        $usesUserType = $blueprint->usesUserTypeColumn();
+        $usesRoleGroups = $blueprint->usesRoleGroups();
 
         // 1. Users table enhancement migration
-        $userTypeColumn = $tier === KitManifest::TIER_2
+        $userTypeColumn = $usesUserType
             ? "if (! Schema::hasColumn('users', 'user_type')) {\n                \$table->string('user_type', 20)->default('customer')->index()->after('status');\n            }"
-            : '// No user_type column required for this tier.';
+            : '// No user_type column required for this blueprint.';
 
         $this->publisher->publish(
             'auth/migrations/2026_01_01_000010_add_kit_columns_to_users_table.php.stub',
@@ -38,27 +45,22 @@ final class FortifyInstaller
             $overwrite,
         );
 
-        // 2. Tier-aware User model
-        [$traitImport, $traitUse, $fillableExtra] = match ($tier) {
-            KitManifest::TIER_1 => [
+        // 2. Capability-aware User model
+        [$traitImport, $traitUse, $fillableExtra] = match (true) {
+            ! $blueprint->hasRbac() => [
                 '',
                 '',
                 '',
             ],
-            KitManifest::TIER_2 => [
-                'use App\Traits\HasRoles;',
-                'use HasRoles;',
-                "'user_type',",
-            ],
-            KitManifest::TIER_3 => [
-                'use App\Traits\HasRoles;',
-                'use HasRoles;',
-                '',
-            ],
-            default => [
+            $usesRoleGroups => [
                 'use App\Traits\HasScopedRoles;',
                 'use HasScopedRoles;',
                 '',
+            ],
+            default => [
+                'use App\Traits\HasRoles;',
+                'use HasRoles;',
+                $usesUserType ? "'user_type'," : '',
             ],
         };
 
@@ -78,8 +80,8 @@ final class FortifyInstaller
             'auth/config/fortify.php.stub',
             $base.DIRECTORY_SEPARATOR.'config'.DIRECTORY_SEPARATOR.'fortify.php',
             [
-                'ADMIN_PREFIX' => $adminPrefix,
-                'FORTIFY_REGISTRATION_FEATURE' => $hasPublicRegistration ? 'Features::registration(),' : '// Public registration disabled for this tier.',
+                'ADMIN_PREFIX' => $resolvedPrefix,
+                'FORTIFY_REGISTRATION_FEATURE' => $hasPublicRegistration ? 'Features::registration(),' : '// Public registration disabled for this blueprint.',
             ],
             $overwrite,
         );
@@ -93,12 +95,13 @@ final class FortifyInstaller
         );
 
         if ($hasPublicRegistration) {
-            $extraAttrs = $tier === KitManifest::TIER_2
+            $extraAttrs = $usesUserType
                 ? "'user_type' => 'customer',"
                 : '// No extra attributes.';
 
-            $postCreate = $tier === KitManifest::TIER_4
-                ? "\$user->assignRole('customer', null, 'customer');"
+            $defaultGroup = $blueprint->defaultRegistrationRoleGroup();
+            $postCreate = $defaultGroup !== null
+                ? "\$user->assignRole('{$defaultGroup}', null, '{$defaultGroup}');"
                 : '// No default role assignment needed.';
 
             $this->publisher->publish(
@@ -127,7 +130,7 @@ final class FortifyInstaller
         $this->publisher->publish(
             'auth/Http/Responses/LoginResponse.php.stub',
             $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Responses'.DIRECTORY_SEPARATOR.'LoginResponse.php',
-            ['LOGIN_REDIRECT_LOGIC' => $this->loginRedirectLogic($tier, $adminPrefix)],
+            ['LOGIN_REDIRECT_LOGIC' => $this->loginRedirectLogic($blueprint, $resolvedPrefix)],
             $overwrite,
         );
 
@@ -143,7 +146,7 @@ final class FortifyInstaller
             'active' => '\App\Http\Middleware\EnsureUserIsActive::class',
         ];
 
-        if ($tier === KitManifest::TIER_2) {
+        if ($usesUserType) {
             $this->publisher->publish(
                 'auth/Http/Middleware/EnsureUserIsAdmin.php.stub',
                 $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Middleware'.DIRECTORY_SEPARATOR.'EnsureUserIsAdmin.php',
@@ -161,28 +164,31 @@ final class FortifyInstaller
             false,
         );
 
-        $adminMiddleware = match ($tier) {
-            KitManifest::TIER_2 => ['web', 'auth', 'active', 'admin'],
-            KitManifest::TIER_4 => ['web', 'auth', 'active', 'role.group:admin'],
+        $adminMiddleware = match (true) {
+            $usesUserType => ['web', 'auth', 'active', 'admin'],
+            $usesRoleGroups => ['web', 'auth', 'active', 'role.group:admin'],
             default => ['web', 'auth', 'active'],
         };
 
         $this->routeInjector->registerMiddlewareAliases($middlewareAliases);
-        $this->routeInjector->registerRouteFileInBootstrap('routes/admin.php', $adminPrefix, 'admin.', $adminMiddleware);
+        $this->routeInjector->registerRouteFileInBootstrap('routes/admin.php', $resolvedPrefix, 'admin.', $adminMiddleware);
         $this->providerInjector->register('App\Providers\FortifyServiceProvider::class');
     }
 
-    private function loginRedirectLogic(string $tier, string $adminPrefix): string
+    private function loginRedirectLogic(KitBlueprint $blueprint, string $adminPrefix): string
     {
-        return match ($tier) {
-            KitManifest::TIER_2 => <<<PHP
+        if ($blueprint->usesUserTypeColumn()) {
+            return <<<PHP
 if ((\$user->user_type ?? 'customer') === 'admin') {
             return redirect()->intended('/{$adminPrefix}/dashboard');
         }
 
         return redirect()->intended('/');
-PHP,
-            KitManifest::TIER_4 => <<<'PHP'
+PHP;
+        }
+
+        if ($blueprint->usesRoleGroups()) {
+            return <<<'PHP'
 $portalPrefix = method_exists($user, 'primaryPortalPrefix')
             ? $user->primaryPortalPrefix()
             : null;
@@ -192,9 +198,10 @@ $portalPrefix = method_exists($user, 'primaryPortalPrefix')
         }
 
         return redirect()->intended('/');
-PHP,
-            default => "return redirect()->intended('/{$adminPrefix}/dashboard');",
-        };
+PHP;
+        }
+
+        return "return redirect()->intended('/{$adminPrefix}/dashboard');";
     }
 
     public function files(): Filesystem

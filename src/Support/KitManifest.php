@@ -9,20 +9,21 @@ use RuntimeException;
 
 final class KitManifest
 {
-    public const TIER_1 = 'tier-1';
+    public const TIER_1 = KitBlueprint::PRESET_TIER_1;
 
-    public const TIER_2 = 'tier-2';
+    public const TIER_2 = KitBlueprint::PRESET_TIER_2;
 
-    public const TIER_3 = 'tier-3';
+    public const TIER_3 = KitBlueprint::PRESET_TIER_3;
 
-    public const TIER_4 = 'tier-4';
+    public const TIER_4 = KitBlueprint::PRESET_TIER_4;
 
-    public const VALID_TIERS = [
-        self::TIER_1,
-        self::TIER_2,
-        self::TIER_3,
-        self::TIER_4,
-    ];
+    public const TIER_5 = KitBlueprint::PRESET_TIER_5;
+
+    public const TIER_6 = KitBlueprint::PRESET_TIER_6;
+
+    public const TIER_CUSTOM = KitBlueprint::PRESET_CUSTOM;
+
+    public const VALID_TIERS = KitBlueprint::VALID_PRESETS;
 
     public function __construct(
         private readonly Filesystem $files,
@@ -44,9 +45,11 @@ final class KitManifest
     /**
      * @return array{
      *     tier: string,
+     *     preset: string,
      *     admin_prefix: string,
      *     portals: list<string>,
      *     modules: list<string>,
+     *     capabilities: array<string, mixed>,
      *     installed_at: string
      * }
      */
@@ -63,39 +66,46 @@ final class KitManifest
             throw new RuntimeException('Invalid config/kit.php manifest format.');
         }
 
+        $blueprint = KitBlueprint::fromManifestArray($data);
+        $normalized = $blueprint->toManifestArray();
+
         return [
-            'tier' => (string) ($data['tier'] ?? self::TIER_1),
-            'admin_prefix' => (string) ($data['admin_prefix'] ?? 'admin'),
-            'portals' => array_values(array_map('strval', (array) ($data['portals'] ?? ['admin']))),
-            'modules' => array_values(array_map('strval', (array) ($data['modules'] ?? []))),
+            'tier' => $normalized['tier'],
+            'preset' => $normalized['preset'],
+            'admin_prefix' => $normalized['admin_prefix'],
+            'portals' => $normalized['portals'],
+            'modules' => $normalized['modules'],
+            'capabilities' => $normalized['capabilities'],
             'installed_at' => (string) ($data['installed_at'] ?? ''),
         ];
     }
 
+    public function blueprint(): KitBlueprint
+    {
+        return KitBlueprint::fromManifestArray($this->read());
+    }
+
     /**
-     * @param  array{
-     *     tier: string,
-     *     admin_prefix?: string,
-     *     portals?: list<string>,
-     *     modules?: list<string>,
-     *     installed_at?: string
-     * }  $data
+     * @param  array<string, mixed>  $data
      */
     public function write(array $data): void
     {
-        $tier = $data['tier'];
+        $tier = (string) ($data['preset'] ?? $data['tier'] ?? '');
 
         if (! in_array($tier, self::VALID_TIERS, true)) {
             throw new RuntimeException("Unsupported kit tier: {$tier}");
         }
 
-        $payload = [
-            'tier' => $tier,
-            'admin_prefix' => trim((string) ($data['admin_prefix'] ?? 'admin'), '/'),
-            'portals' => array_values(array_unique(array_map('strval', $data['portals'] ?? ['admin']))),
-            'modules' => array_values(array_unique(array_map('strval', $data['modules'] ?? []))),
-            'installed_at' => (string) ($data['installed_at'] ?? date('c')),
-        ];
+        $blueprint = KitBlueprint::fromManifestArray($data);
+        $this->writeBlueprint($blueprint, (string) ($data['installed_at'] ?? date('c')));
+    }
+
+    public function writeBlueprint(KitBlueprint $blueprint, ?string $installedAt = null): void
+    {
+        $payload = array_merge(
+            $blueprint->toManifestArray(),
+            ['installed_at' => $installedAt !== null && $installedAt !== '' ? $installedAt : date('c')],
+        );
 
         $this->files->ensureDirectoryExists(dirname($this->path()));
 
@@ -119,12 +129,27 @@ PHP;
 
     public function hasRbac(): bool
     {
-        return $this->tier() !== self::TIER_1;
+        return $this->blueprint()->hasRbac();
+    }
+
+    public function hasRoleGroups(): bool
+    {
+        return $this->blueprint()->usesRoleGroups();
     }
 
     public function isScoped(): bool
     {
-        return $this->tier() === self::TIER_4;
+        return $this->blueprint()->isScoped();
+    }
+
+    public function hasPublicRegistration(): bool
+    {
+        return $this->blueprint()->hasPublicRegistration();
+    }
+
+    public function hasApiChannel(): bool
+    {
+        return $this->blueprint()->hasApiChannel();
     }
 
     public function adminPrefix(): string

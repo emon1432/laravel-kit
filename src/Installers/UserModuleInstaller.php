@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Installers;
 
-use Emon1432\LaravelKit\Support\KitManifest;
+use Emon1432\LaravelKit\Support\KitBlueprint;
 use Emon1432\LaravelKit\Support\MenuInjector;
 use Emon1432\LaravelKit\Support\PermissionInjector;
 use Emon1432\LaravelKit\Support\RouteInjector;
@@ -20,25 +20,26 @@ final class UserModuleInstaller
         private readonly ?string $basePath = null,
     ) {}
 
-    public function install(string $tier, bool $overwrite = true): void
+    public function install(KitBlueprint|string $blueprintOrTier, bool $overwrite = true): void
     {
+        $blueprint = KitBlueprint::resolve($blueprintOrTier);
         $base = $this->basePath ?? base_path();
-        $hasRbac = $tier !== KitManifest::TIER_1;
-        $isTierTwo = $tier === KitManifest::TIER_2;
-        $isTierFour = $tier === KitManifest::TIER_4;
+        $hasRbac = $blueprint->hasRbac();
+        $usesUserType = $blueprint->usesUserTypeColumn();
+        $usesRoleGroups = $blueprint->usesRoleGroups();
 
-        $userTypeRules = $isTierTwo
+        $userTypeRules = $usesUserType
             ? "'user_type' => ['required', Rule::in(['admin', 'customer'])],"
-            : '// No user_type field in this tier.';
+            : '// No user_type field in this blueprint.';
 
         $roleRules = $hasRbac
             ? "'role_ids' => ['nullable', 'array'],\n            'role_ids.*' => ['integer', 'exists:roles,id'],"
-            : '// No role assignment in Tier 1.';
+            : '// No role assignment when RBAC is disabled.';
 
         $roleSyncLogic = match (true) {
-            $isTierFour => "if (array_key_exists('role_ids', \$validated)) {\n                \$user->syncGlobalRoles(array_map('intval', (array) \$validated['role_ids']));\n            }",
+            $usesRoleGroups => "if (array_key_exists('role_ids', \$validated)) {\n                \$user->syncGlobalRoles(array_map('intval', (array) \$validated['role_ids']));\n            }",
             $hasRbac => "if (array_key_exists('role_ids', \$validated)) {\n                \$user->syncRoles(array_map('intval', (array) \$validated['role_ids']));\n            }",
-            default => '// No role syncing in Tier 1.',
+            default => '// No role syncing when RBAC is disabled.',
         };
 
         $replacements = [

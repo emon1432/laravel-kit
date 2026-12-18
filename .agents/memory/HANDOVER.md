@@ -1,7 +1,7 @@
 # Project Handover & Progress Tracker
 
 ## Current Status
-- **Active Phase:** v1.0 Released + Local Sandbox + Full `jogajog-qr` Vuexy UI/Component & DataTable/AJAX Upgrade Complete
+- **Active Phase:** v2.0 Phase 1 Complete (`KitBlueprint` Capability Matrix & 6-Tier Presets) — Next: Phase 2 (Multi-Portal vs Scoped Split, Scope Switcher, Invitations)
 - **Last Updated:** 2026-12-18
 
 ## Phase Checklist
@@ -51,3 +51,15 @@
   - Added `ServerSideDatatable`, `GlobalSearchController`, `DashboardController::clearCache()`, and 7 reusable Blade components (`Actions`, `StatusBadge`, `UserInfo`, `FormActionButton`, `ContactInfo`, `TotalUsers`, `PermissionsViewModal`) across `VuexyInstaller` and `SyncCommand`.
   - Upgraded Dashboard, Profile (hero banner + nav pills + timeline), Users (KPI cards + DataTable + `.common-form`), Roles (DataTable + grouped permission matrix), Settings (vertical `bs-stepper`), Contact Us (DataTable + 8/4 inquiry view), Activity Log (DataTable + diff `show` view), and added cross-DB `Trash` module (`TrashController`, `TrashModuleInstaller`, DataTable + restore & permanent delete).
   - Verified with `Pest` (21 tests, 431 assertions), `Laravel Pint`, `composer validate --strict`, and live Tier-4 sandbox HTTP/AJAX smoke tests across 16 admin endpoints.
+- [x] **v2.0 Phase 1: Capability-Driven Core & `KitBlueprint` Refactor**
+  - Added immutable `KitBlueprint` value object (`src/Support/KitBlueprint.php`) supporting 6 presets (`tier-1`..`tier-6`) + `custom` mode and capability axes (`rbac`, `registration`, `channels`, `auth_features`, `portals`, `scoping`, `quality_profile`).
+  - Upgraded `KitManifest` (`writeBlueprint()`, `blueprint()`, `hasRoleGroups()`, `hasPublicRegistration()`, `hasApiChannel()`) with seamless v1.0 manifest backward compatibility.
+  - Refactored `FortifyInstaller`, `RbacInstaller`, all core/optional module installers, `AddModuleCommand`, `MakePortalCommand`, and `SyncCommand` to read capabilities from `KitBlueprint`.
+  - Upgraded `InstallCommand` with 6-tier presets, `custom` mode, interactive capability customization, and CLI flags (`--rbac`, `--registration`, `--channels`, `--quality`).
+  - Fixed Tier 4/5 rigidity: Scoped/Multi-Group apps can now disable public registration and omit `customer` cleanly.
+  - Verified with `Pest` (26 tests, 516 assertions) & `Laravel Pint`.
+- [ ] **v2.0 Phase 2: Multi-Portal (Tier 4) & Production Scoped SaaS (Tier 5)** — RBAC split (`multi-group` vs `scoped`), upgraded `PortalInstaller` (portal menus/branding), `ScopeContext` + Workspace Switcher, Invitation System.
+- [ ] **v2.0 Phase 3: Auth Hardening, Sanctum API Layer & User Lifecycle Ops** — Sanctum `/api/v1/auth/*`, Approval/Invite-Only registration, Email Verification, 2FA, User Impersonation, Suspension + Session/Token Revoke.
+- [ ] **v2.0 Phase 4: Productivity Generators & Modules** — `kit:make-crud`, Media Library, Customer `/account`, Global Announcement Bar, Activity Purge, `kit:upgrade`.
+- [ ] **v2.0 Phase 5: Enterprise Engineering Standards** — Better Defaults (`shouldBeStrict`, `CarbonImmutable`, `prohibitDestructiveCommands`), PHP 8.3 Enums, Generated Pest Feature Tests, Quality/CI Pack (`Standard` vs `Strict`), Auto-Generated `AGENTS.md`.
+- [ ] **v2.0 Phase 6: Package Internal Hardening & v2.0 Release** — Package PHPStan Level 8 + GitHub Actions CI, 6-tier sandbox smoke tests, docs & release.

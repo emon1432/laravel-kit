@@ -17,7 +17,7 @@ final class MakePortalCommand extends Command
         {name : Portal slug (e.g. seller, logistic)}
         {--path= : Custom target application base path}';
 
-    protected $description = 'Scaffold a new Tier 4 role-group portal (routes, controller, Vuexy views).';
+    protected $description = 'Scaffold a new role-group portal (routes, controller, Vuexy views) for Multi-Portal / Scoped apps.';
 
     public function handle(Filesystem $files): int
     {
@@ -32,8 +32,8 @@ final class MakePortalCommand extends Command
             return self::FAILURE;
         }
 
-        if (! $manifest->isScoped()) {
-            $this->components->error('`kit:portal` is only available for Tier 4 (Scoped Multi-Group) applications.');
+        if (! $manifest->hasRoleGroups()) {
+            $this->components->error('`kit:portal` is only available for Multi-Portal (Tier 4), Scoped SaaS (Tier 5), or Custom role-group applications.');
 
             return self::FAILURE;
         }

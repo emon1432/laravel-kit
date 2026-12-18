@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Installers;
 
-use Emon1432\LaravelKit\Support\KitManifest;
+use Emon1432\LaravelKit\Support\KitBlueprint;
 use Emon1432\LaravelKit\Support\MenuInjector;
 use Emon1432\LaravelKit\Support\PermissionInjector;
 use Emon1432\LaravelKit\Support\RouteInjector;
@@ -20,25 +20,26 @@ final class RoleModuleInstaller
         private readonly ?string $basePath = null,
     ) {}
 
-    public function install(string $tier, bool $overwrite = true): void
+    public function install(KitBlueprint|string $blueprintOrTier, bool $overwrite = true): void
     {
-        if ($tier === KitManifest::TIER_1) {
+        $blueprint = KitBlueprint::resolve($blueprintOrTier);
+        if (! $blueprint->hasRbac()) {
             return;
         }
 
         $base = $this->basePath ?? base_path();
-        $isTierFour = $tier === KitManifest::TIER_4;
+        $usesRoleGroups = $blueprint->usesRoleGroups();
 
         $replacements = [
-            'ROLE_GROUP_RULES' => $isTierFour
+            'ROLE_GROUP_RULES' => $usesRoleGroups
                 ? "'role_group_id' => ['required', 'integer', 'exists:role_groups,id'],"
                 : '// Standard RBAC does not scope roles by group.',
-            'ROLE_GROUP_MODEL_IMPORT' => $isTierFour ? 'use App\Models\RoleGroup;' : '',
-            'ROLE_EAGER_LOAD' => $isTierFour ? "->with('group')" : '',
-            'ROLE_GROUP_FILTER' => $isTierFour
+            'ROLE_GROUP_MODEL_IMPORT' => $usesRoleGroups ? 'use App\Models\RoleGroup;' : '',
+            'ROLE_EAGER_LOAD' => $usesRoleGroups ? "->with('group')" : '',
+            'ROLE_GROUP_FILTER' => $usesRoleGroups
                 ? "->when(! empty(\$roleGroupId), static fn (\$query) => \$query->where('role_group_id', (int) \$roleGroupId))"
                 : '',
-            'ROLE_GROUPS_VIEW_DATA' => $isTierFour
+            'ROLE_GROUPS_VIEW_DATA' => $usesRoleGroups
                 ? "'roleGroups' => RoleGroup::query()->where('status', 'active')->orderBy('name')->get(),"
                 : "'roleGroups' => collect(),",
         ];

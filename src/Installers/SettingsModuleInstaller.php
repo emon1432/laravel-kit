@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Installers;
 
-use Emon1432\LaravelKit\Support\KitManifest;
+use Emon1432\LaravelKit\Support\KitBlueprint;
 use Emon1432\LaravelKit\Support\MenuInjector;
 use Emon1432\LaravelKit\Support\PermissionInjector;
 use Emon1432\LaravelKit\Support\ProviderInjector;
@@ -22,10 +22,10 @@ final class SettingsModuleInstaller
         private readonly ?string $basePath = null,
     ) {}
 
-    public function install(string $tier, bool $overwrite = true): void
+    public function install(KitBlueprint|string $blueprintOrTier, bool $overwrite = true): void
     {
         $base = $this->basePath ?? base_path();
-        $hasRbac = $tier !== KitManifest::TIER_1;
+        $hasRbac = KitBlueprint::resolve($blueprintOrTier)->hasRbac();
 
         $this->publisher->publishDirectory('modules/settings/migrations', $base.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations', [], $overwrite);
         $this->publisher->publishDirectory('modules/settings/Models', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Models', [], $overwrite);

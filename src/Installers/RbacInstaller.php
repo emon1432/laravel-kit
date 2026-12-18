@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Emon1432\LaravelKit\Installers;
 
-use Emon1432\LaravelKit\Support\KitManifest;
+use Emon1432\LaravelKit\Support\KitBlueprint;
 use Emon1432\LaravelKit\Support\ProviderInjector;
 use Emon1432\LaravelKit\Support\RouteInjector;
 use Emon1432\LaravelKit\Support\StubPublisher;
@@ -23,7 +23,8 @@ final class RbacInstaller
 
     /**
      * @param  array{
-     *     tier: string,
+     *     tier?: string,
+     *     blueprint?: KitBlueprint,
      *     admin_name?: string,
      *     admin_email?: string,
      *     admin_password?: string,
@@ -33,13 +34,20 @@ final class RbacInstaller
     public function install(array $options, bool $overwrite = true): void
     {
         $base = $this->basePath ?? base_path();
-        $tier = $options['tier'];
+        $blueprint = isset($options['blueprint']) && $options['blueprint'] instanceof KitBlueprint
+            ? $options['blueprint']
+            : KitBlueprint::fromPreset((string) ($options['tier'] ?? KitBlueprint::PRESET_TIER_1));
+
+        if (isset($options['portals']) && is_array($options['portals'])) {
+            $blueprint = $blueprint->withOverrides(['portals' => $options['portals']]);
+        }
+
         $adminName = (string) ($options['admin_name'] ?? 'Super Admin');
         $adminEmail = (string) ($options['admin_email'] ?? 'admin@example.com');
         $adminPassword = (string) ($options['admin_password'] ?? 'password');
 
-        if ($tier === KitManifest::TIER_1) {
-            // Tier 1: Zero RBAC tables or middleware — only seed the default admin user.
+        if (! $blueprint->hasRbac()) {
+            // No RBAC tables or middleware — only seed the default admin user.
             $this->publisher->publish(
                 'auth/Seeders/KitDatabaseSeeder.php.stub',
                 $base.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'seeders'.DIRECTORY_SEPARATOR.'KitDatabaseSeeder.php',
@@ -54,7 +62,7 @@ final class RbacInstaller
             return;
         }
 
-        // Tier 2, 3, 4 all use config/permissions.php
+        // All RBAC-enabled blueprints use config/permissions.php
         $this->publisher->publish(
             'config/permissions.php.stub',
             $base.DIRECTORY_SEPARATOR.'config'.DIRECTORY_SEPARATOR.'permissions.php',
@@ -62,18 +70,18 @@ final class RbacInstaller
             false,
         );
 
-        if ($tier === KitManifest::TIER_4) {
-            $this->installScopedRbac($base, $adminName, $adminEmail, $adminPassword, $options['portals'] ?? ['admin', 'customer'], $overwrite);
+        if ($blueprint->usesRoleGroups()) {
+            $this->installScopedRbac($base, $adminName, $adminEmail, $adminPassword, $blueprint->portals(), $overwrite);
 
             return;
         }
 
-        $this->installStandardRbac($base, $tier, $adminName, $adminEmail, $adminPassword, $overwrite);
+        $this->installStandardRbac($base, $blueprint, $adminName, $adminEmail, $adminPassword, $overwrite);
     }
 
     private function installStandardRbac(
         string $base,
-        string $tier,
+        KitBlueprint $blueprint,
         string $adminName,
         string $adminEmail,
         string $adminPassword,
@@ -85,7 +93,7 @@ final class RbacInstaller
         $this->publisher->publishDirectory('rbac/standard/Http/Middleware', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Http'.DIRECTORY_SEPARATOR.'Middleware', [], $overwrite);
         $this->publisher->publishDirectory('rbac/standard/Providers', $base.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'Providers', [], $overwrite);
 
-        $adminExtra = $tier === KitManifest::TIER_2
+        $adminExtra = $blueprint->usesUserTypeColumn()
             ? "'user_type' => 'admin',"
             : '// Standard internal user.';
 

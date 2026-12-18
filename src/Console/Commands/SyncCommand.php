@@ -16,6 +16,7 @@ use Emon1432\LaravelKit\Installers\TrashModuleInstaller;
 use Emon1432\LaravelKit\Installers\UserModuleInstaller;
 use Emon1432\LaravelKit\Installers\VuexyInstaller;
 use Emon1432\LaravelKit\LaravelKitServiceProvider;
+use Emon1432\LaravelKit\Support\KitBlueprint;
 use Emon1432\LaravelKit\Support\KitManifest;
 use Emon1432\LaravelKit\Support\MenuInjector;
 use Emon1432\LaravelKit\Support\PermissionInjector;
@@ -76,18 +77,15 @@ final class SyncCommand extends Command
     ): int {
         $start = microtime(true);
         $base = $basePath ?? base_path();
-        $config = $manifest->read();
-        $tier = $config['tier'];
-        $adminPrefix = $config['admin_prefix'];
-        $portals = $config['portals'];
-        $modules = $config['modules'];
+        $blueprint = $manifest->blueprint();
+        $modules = $blueprint->modules;
 
         $publisher = new StubPublisher($files);
 
         if ($viewsOnly) {
-            $this->syncViewsOnly($publisher, $base, $tier, $portals, $modules);
+            $this->syncViewsOnly($publisher, $base, $blueprint, $modules);
         } else {
-            $this->syncFull($files, $publisher, $basePath, $base, $tier, $adminPrefix, $portals, $modules, $skipAssets);
+            $this->syncFull($files, $publisher, $basePath, $base, $blueprint, $modules, $skipAssets);
         }
 
         $this->clearCompiledViews($files, $base);
@@ -96,14 +94,12 @@ final class SyncCommand extends Command
     }
 
     /**
-     * @param  list<string>  $portals
      * @param  list<string>  $modules
      */
     private function syncViewsOnly(
         StubPublisher $publisher,
         string $base,
-        string $tier,
-        array $portals,
+        KitBlueprint $blueprint,
         array $modules,
     ): void {
         $viewsTarget = $base.DIRECTORY_SEPARATOR.'resources'.DIRECTORY_SEPARATOR.'views';
@@ -143,38 +139,31 @@ final class SyncCommand extends Command
                 continue;
             }
 
-            if ($module === 'roles' && $tier === KitManifest::TIER_1) {
+            if ($module === 'roles' && ! $blueprint->hasRbac()) {
                 continue;
             }
 
             $publisher->publishDirectory($moduleViewDirs[$module], $viewsTarget, [], true);
         }
 
-        // Tier 4 extra portal views
-        if ($tier === KitManifest::TIER_4) {
-            foreach ($portals as $portalSlug) {
-                if (in_array($portalSlug, ['admin', 'customer'], true)) {
-                    continue;
-                }
-
-                $slug = Str::slug($portalSlug);
-                $studly = Str::studly($slug);
-                $publisher->publish(
-                    'portal/views/dashboard.blade.php.stub',
-                    $viewsTarget.DIRECTORY_SEPARATOR.$slug.DIRECTORY_SEPARATOR.'pages'.DIRECTORY_SEPARATOR.'dashboard.blade.php',
-                    [
-                        'PORTAL_SLUG' => $slug,
-                        'PORTAL_STUDLY' => $studly,
-                        'PORTAL_TITLE' => Str::headline($slug),
-                    ],
-                    true,
-                );
-            }
+        // Extra role-group portal views (Tier 4 / Tier 5 / Custom)
+        foreach ($blueprint->scaffoldablePortals() as $portalSlug) {
+            $slug = Str::slug($portalSlug);
+            $studly = Str::studly($slug);
+            $publisher->publish(
+                'portal/views/dashboard.blade.php.stub',
+                $viewsTarget.DIRECTORY_SEPARATOR.$slug.DIRECTORY_SEPARATOR.'pages'.DIRECTORY_SEPARATOR.'dashboard.blade.php',
+                [
+                    'PORTAL_SLUG' => $slug,
+                    'PORTAL_STUDLY' => $studly,
+                    'PORTAL_TITLE' => Str::headline($slug),
+                ],
+                true,
+            );
         }
     }
 
     /**
-     * @param  list<string>  $portals
      * @param  list<string>  $modules
      */
     private function syncFull(
@@ -182,9 +171,7 @@ final class SyncCommand extends Command
         StubPublisher $publisher,
         ?string $basePath,
         string $base,
-        string $tier,
-        string $adminPrefix,
-        array $portals,
+        KitBlueprint $blueprint,
         array $modules,
         bool $skipAssets,
     ): void {
@@ -250,12 +237,11 @@ final class SyncCommand extends Command
         }
 
         (new FortifyInstaller($files, $publisher, $routeInjector, $providerInjector, $basePath))
-            ->install($tier, $adminPrefix, true);
+            ->install($blueprint, null, true);
 
         (new RbacInstaller($files, $publisher, $routeInjector, $providerInjector, $basePath))
             ->install([
-                'tier' => $tier,
-                'portals' => $portals,
+                'blueprint' => $blueprint,
             ], true);
 
         if (in_array('profile', $modules, true)) {
@@ -264,40 +250,37 @@ final class SyncCommand extends Command
 
         if (in_array('users', $modules, true)) {
             (new UserModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
-                ->install($tier, true);
+                ->install($blueprint, true);
         }
 
-        if ($tier !== KitManifest::TIER_1 && in_array('roles', $modules, true)) {
+        if ($blueprint->hasRbac() && in_array('roles', $modules, true)) {
             (new RoleModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
-                ->install($tier, true);
+                ->install($blueprint, true);
         }
 
         if (in_array('settings', $modules, true)) {
             (new SettingsModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $providerInjector, $basePath))
-                ->install($tier, true);
+                ->install($blueprint, true);
         }
 
         if (in_array('contact-us', $modules, true)) {
             (new ContactModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
-                ->install($tier, true);
+                ->install($blueprint, true);
         }
 
         if (in_array('activity-log', $modules, true)) {
             (new ActivityLogModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
-                ->install($tier, true);
+                ->install($blueprint, true);
         }
 
         if (in_array('trash', $modules, true)) {
             (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))
-                ->install($tier, true);
+                ->install($blueprint, true);
         }
 
-        if ($tier === KitManifest::TIER_4) {
+        if ($blueprint->usesRoleGroups()) {
             $portalInstaller = new PortalInstaller($publisher, $routeInjector, $basePath);
-            foreach ($portals as $portalSlug) {
-                if (in_array($portalSlug, ['admin', 'customer'], true)) {
-                    continue;
-                }
+            foreach ($blueprint->scaffoldablePortals() as $portalSlug) {
                 $portalInstaller->install($portalSlug, true);
             }
         }

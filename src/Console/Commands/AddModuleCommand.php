@@ -54,7 +54,8 @@ final class AddModuleCommand extends Command
         }
 
         $module = trim($module);
-        $tier = $manifest->tier();
+        $blueprint = $manifest->blueprint();
+        $tier = $blueprint->preset();
 
         $publisher = new StubPublisher($files);
         $routeInjector = new RouteInjector($files, $basePath);
@@ -63,10 +64,10 @@ final class AddModuleCommand extends Command
         $providerInjector = new ProviderInjector($files, $basePath);
 
         match ($module) {
-            'settings' => (new SettingsModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $providerInjector, $basePath))->install($tier, true),
-            'contact-us' => (new ContactModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($tier, true),
-            'activity-log' => (new ActivityLogModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($tier, true),
-            'trash' => (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($tier, true),
+            'settings' => (new SettingsModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $providerInjector, $basePath))->install($blueprint, true),
+            'contact-us' => (new ContactModuleInstaller($files, $publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
+            'activity-log' => (new ActivityLogModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
+            'trash' => (new TrashModuleInstaller($publisher, $routeInjector, $menuInjector, $permissionInjector, $basePath))->install($blueprint, true),
             default => null,
         };
 
